@@ -190,20 +190,23 @@ func resourceTarget() *schema.Resource {
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"backend": {
-										Type:        schema.TypeString,
-										Required:    true,
-										Description: "Name of the secret backend that signs the certificate",
+										Type:         schema.TypeString,
+										Required:     true,
+										ValidateFunc: validateSecretBackendName,
+										Description:  "Name of the secret backend that signs the certificate",
 									},
 									"mount": {
-										Type:        schema.TypeString,
-										Optional:    true,
-										Default:     "ssh",
-										Description: "Mount of the SSH secrets engine",
+										Type:         schema.TypeString,
+										Optional:     true,
+										Default:      "ssh",
+										ValidateFunc: validateSecretBackendPathSegment,
+										Description:  "Mount of the SSH secrets engine",
 									},
 									"role": {
-										Type:        schema.TypeString,
-										Required:    true,
-										Description: "Signing role",
+										Type:         schema.TypeString,
+										Required:     true,
+										ValidateFunc: validateSecretBackendPathSegment,
+										Description:  "Signing role",
 									},
 								},
 							},

@@ -35,6 +35,44 @@ resource "warpgate_target" "web_server" {
 }
 ```
 
+### SSH Target with a Certificate Signed by Vault or OpenBao
+
+Warpgate 0.30 and later can authenticate to an SSH target with a certificate that the SSH secrets engine of a [`warpgate_secret_backend`](secret_backend) signs for each connection. The target trusts the CA (`TrustedUserCAKeys` in `sshd_config`) instead of listing Warpgate's client key in `authorized_keys`.
+
+Each certificate is valid for 5 minutes, names only the target's `username` as principal, and carries the key ID `warpgate:<warpgate username>:<session id>`, which the target's sshd logs.
+
+The signing role must set `allow_user_key_ids = true`: otherwise the server replaces the key ID, and Warpgate refuses a certificate that does not carry the one it asked for. Restrict `allowed_users` to the target usernames the role is meant for, and list the `mount/sign/role` path in the backend's `allowed_paths`.
+
+```hcl
+resource "warpgate_secret_backend" "openbao" {
+  name          = "openbao"
+  backend_type  = "openbao"
+  address       = "https://bao.example.com:8200"
+  allowed_paths = ["ssh-warpgate/sign/deploy"]
+
+  approle_auth {
+    role_id   = var.warpgate_role_id
+    secret_id = var.warpgate_secret_id
+  }
+}
+
+resource "warpgate_target" "app_server" {
+  name = "app-server"
+
+  ssh_options {
+    host     = "10.0.0.2"
+    port     = 22
+    username = "deploy"
+
+    certificate_auth {
+      backend = warpgate_secret_backend.openbao.name
+      mount   = "ssh-warpgate"
+      role    = "deploy"
+    }
+  }
+}
+```
+
 ### HTTP Target
 
 ```hcl
@@ -231,8 +269,8 @@ One of the following option blocks must be specified:
     * `password` - (Required) The password for SSH authentication.
   * `public_key_auth` - (Optional) Public key authentication for SSH. Conflicts with the other auth blocks.
     * `key_id` - (Optional) Specific stored client key ID (`warpgate_ssh_key.id`) to authenticate with. Omitted uses default keys.
-  * `certificate_auth` - (Optional) Authenticate with a short-lived certificate signed by a secret backend's SSH secrets engine (Vault / OpenBao). The backend itself is set up in Warpgate, not by this provider. Conflicts with the other auth blocks.
-    * `backend` - (Required) Name of the secret backend.
+  * `certificate_auth` - (Optional) Authenticate with a short-lived certificate signed by a secret backend's SSH secrets engine (Vault / OpenBao), see `warpgate_secret_backend`. Conflicts with the other auth blocks.
+    * `backend` - (Required) Name of the secret backend (`warpgate_secret_backend.name`).
     * `mount` - (Optional) Mount of the SSH secrets engine. Default: `ssh`.
     * `role` - (Required) Signing role.
   * `iam_role_auth` - (Optional) AWS IAM Role authentication for SSH. Conflicts with the other auth blocks.
