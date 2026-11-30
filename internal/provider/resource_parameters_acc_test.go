@@ -37,6 +37,9 @@ resource "warpgate_parameters" "test" {
       path_style = true
       prefix     = "sessions/"
 
+      scratch_path           = "recordings-scratch-acctest"
+      serve_through_warpgate = true
+
       static_credentials {
         access_key_id     = "acctest-key"
         secret_access_key = "acctest-secret"
@@ -173,6 +176,10 @@ func TestAccParametersRecordingsS3(t *testing.T) {
 							return fmt.Errorf("expected Static credentials, got %q", params.credentialsMode)
 						}
 
+						if !params.serveThroughWarpgate || params.scratchPath != "recordings-scratch-acctest" {
+							return fmt.Errorf("expected the scratch path and serve_through_warpgate to have been stored, got %+v", params)
+						}
+
 						return nil
 					}),
 				),
@@ -265,6 +272,9 @@ type recordingsStorage struct {
 	path            string
 	pathStyle       bool
 	credentialsMode string
+
+	scratchPath          string
+	serveThroughWarpgate bool
 }
 
 // testAccCheckRecordingsStorage asserts against what Warpgate actually stored,
@@ -281,6 +291,9 @@ func testAccCheckRecordingsStorage(t *testing.T, check func(*testing.T, recordin
 			kind:      storage.Kind,
 			path:      stringValue(storage.Path),
 			pathStyle: boolValue(storage.PathStyle),
+
+			scratchPath:          stringValue(storage.ScratchPath),
+			serveThroughWarpgate: boolValue(storage.ServeThroughWarpgate),
 		}
 		if storage.Credentials != nil {
 			got.credentialsMode = storage.Credentials.Mode
@@ -320,6 +333,79 @@ func TestAccParametersApprovalAndMfaFields(t *testing.T) {
 						return nil
 					},
 				),
+			},
+		},
+	})
+}
+
+const testAccParametersRecordingsAzure = `
+resource "warpgate_parameters" "test" {
+  allow_own_credential_management = true
+
+  recordings_enable = true
+  recordings_storage {
+    azure {
+      account   = "warpgateacctest"
+      container = "sessions"
+      prefix    = "acctest/"
+
+      service_principal {
+        tenant_id     = "00000000-0000-0000-0000-000000000001"
+        client_id     = "00000000-0000-0000-0000-000000000002"
+        client_secret = "acctest-secret"
+      }
+    }
+  }
+}
+`
+
+const testAccParametersRecordingsAzureManagedIdentity = `
+resource "warpgate_parameters" "test" {
+  allow_own_credential_management = true
+
+  recordings_enable = true
+  recordings_storage {
+    azure {
+      account   = "warpgateacctest"
+      container = "sessions"
+
+      managed_identity {}
+    }
+  }
+}
+`
+
+// client_secret is redacted on read like the S3 secret, and managed_identity is
+// a block with nothing set in it: the plan after each step catches a read that
+// mishandles either.
+func TestAccParametersRecordingsAzure(t *testing.T) {
+	checkStored := func(mode string) resource.TestCheckFunc {
+		return testAccCheckRecordingsStorage(t, func(t *testing.T, params recordingsStorage) error {
+			if params.kind != "Azure" || params.credentialsMode != mode {
+				return fmt.Errorf("expected Azure with %s credentials in Warpgate, got %+v", mode, params)
+			}
+			return nil
+		})
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccParametersRecordingsAzure,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("warpgate_parameters.test", "recordings_storage.0.azure.0.service_principal.0.client_secret", "acctest-secret"),
+					checkStored("ServicePrincipal"),
+				),
+			},
+			{
+				Config: testAccParametersRecordingsAzureManagedIdentity,
+				Check:  checkStored("ManagedIdentity"),
+			},
+			{
+				// Leave the instance on local disk for the tests that follow
+				Config: testAccParametersRecordingsDisk,
 			},
 		},
 	})

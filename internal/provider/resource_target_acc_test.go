@@ -353,3 +353,58 @@ func testAccCheckTargetDestroyed(t *testing.T, resourceName string) resource.Tes
 		return nil
 	}
 }
+
+const testAccTargetKubernetes = `
+resource "warpgate_target" "k8s" {
+  name = "acctest-k8s"
+
+  kubernetes_options {
+    cluster_url = "https://k8s.example.com:6443"
+    %s
+
+    tls {
+      mode   = "Required"
+      verify = true
+    }
+
+    token_auth {
+      token = "acctest-token"
+    }
+  }
+}
+`
+
+// Warpgate 0.31 rejects a Kubernetes target that doesn't state impersonation,
+// so the first step also covers a config that leaves it out.
+func TestAccTargetKubernetesImpersonation(t *testing.T) {
+	checkStored := func(want string) resource.TestCheckFunc {
+		return testAccCheckTargetOptions(t, "warpgate_target.k8s", func(t *testing.T, options map[string]any) error {
+			if got := options["impersonation"]; got != want {
+				return fmt.Errorf("expected impersonation %s in Warpgate, got %v", want, got)
+			}
+			return nil
+		})
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		CheckDestroy:      testAccCheckTargetDestroyed(t, "warpgate_target.k8s"),
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(testAccTargetKubernetes, ""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("warpgate_target.k8s", "kubernetes_options.0.impersonation", "Off"),
+					checkStored("Off"),
+				),
+			},
+			{
+				Config: fmt.Sprintf(testAccTargetKubernetes, `impersonation = "WarpgateUsername"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("warpgate_target.k8s", "kubernetes_options.0.impersonation", "WarpgateUsername"),
+					checkStored("WarpgateUsername"),
+				),
+			},
+		},
+	})
+}

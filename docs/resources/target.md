@@ -227,11 +227,15 @@ One of the following option blocks must be specified:
   * `username` - (Required) The SSH username.
   * `allow_insecure_algos` - (Optional) Allow insecure SSH algorithms. Default: `false`.
   * `jump_host` - (Optional) ID of another target to use as an SSH jump host.
-  * `password_auth` - (Optional) Password authentication for SSH. Conflicts with `public_key_auth` and `iam_role_auth`.
+  * `password_auth` - (Optional) Password authentication for SSH. Conflicts with the other auth blocks.
     * `password` - (Required) The password for SSH authentication.
-  * `public_key_auth` - (Optional) Public key authentication for SSH. Conflicts with `password_auth` and `iam_role_auth`.
+  * `public_key_auth` - (Optional) Public key authentication for SSH. Conflicts with the other auth blocks.
     * `key_id` - (Optional) Specific stored client key ID (`warpgate_ssh_key.id`) to authenticate with. Omitted uses default keys.
-  * `iam_role_auth` - (Optional) AWS IAM Role authentication for SSH. Conflicts with `password_auth` and `public_key_auth`.
+  * `certificate_auth` - (Optional) Authenticate with a short-lived certificate signed by a secret backend's SSH secrets engine (Vault / OpenBao). The backend itself is set up in Warpgate, not by this provider. Conflicts with the other auth blocks.
+    * `backend` - (Required) Name of the secret backend.
+    * `mount` - (Optional) Mount of the SSH secrets engine. Default: `ssh`.
+    * `role` - (Required) Signing role.
+  * `iam_role_auth` - (Optional) AWS IAM Role authentication for SSH. Conflicts with the other auth blocks.
 
 * `http_options` - (Optional) HTTP target configuration block.
   * `url` - (Required) The HTTP server URL.
@@ -275,16 +279,18 @@ One of the following option blocks must be specified:
     * `certificate` - (Required) The client certificate PEM.
     * `private_key` - (Required) The client private key PEM.
   * `iam_role_auth` - (Optional) Authenticate with the AWS IAM role Warpgate runs under (EKS) instead of a token or certificate. Conflicts with `token_auth` and `certificate_auth`.
+  * `impersonation` - (Optional) What reaches the cluster as `Impersonate-*` headers. `Off` drops the ones the client sends, `AllowAll` forwards them, `WarpgateUsername` drops them and sets `Impersonate-User` to the Warpgate username. Default: `Off`.
 
 * `rdp_options` - (Optional) RDP target configuration block.
   * `host` - (Required) The RDP server hostname or IP address.
   * `port` - (Optional) The RDP server port. Default: `3389`.
   * `username` - (Required) The RDP username.
   * `domain` - (Optional) The Windows domain for RDP authentication.
+  * `kdc_url` - (Optional) Kerberos KDC (`tcp://dc:88`, `udp://dc:88`) or KDC proxy (`https://`) URL. When set, the logon uses Kerberos and falls back to NTLM, which accounts barred from NTLM (Protected Users) need. `host` must then be a name matching the target's `TERMSRV/` SPN, not an IP.
   * `password` - (Required) The password for RDP authentication.
   * `verify_tls` - (Optional) Verify the RDP server's TLS certificate. RDP servers commonly use self-signed certificates, hence the default. Default: `false`.
   * `tls_security` - (Optional) TLS security profile. Valid values: `Tls12`, `Tls12WithLegacyCiphers`, `Tls10Unsafe`. Default: `Tls12`.
-  * `compression` - (Optional) Codec advertised to the RDP server. Valid values: `remotefx`, `lossless`. Default: `remotefx`.
+  * `compression` - (Optional) Codec advertised to the RDP server. Valid values: `remotefx`, `lossless`, `graphics_pipeline`. Default: `remotefx`.
   * `interactive_logon` - (Optional) Show the target's own sign-in screen instead of logging on automatically. Default: `false`.
 
 * `vnc_options` - (Optional) VNC target configuration block.
@@ -292,7 +298,7 @@ One of the following option blocks must be specified:
   * `port` - (Optional) The VNC server port. Default: `5900`.
   * `password` - (Optional) The VNC password. Omit for a server without authentication.
 
-~> **Note** `require_approval` requires Warpgate 0.29.0 or newer. Other blocks and attributes have their own minimum versions: see the compatibility table in the [README](https://github.com/warp-tech/terraform-provider-warpgate#warpgate-compatibility).
+~> **Note** `require_approval` requires Warpgate 0.29.0 or newer; `certificate_auth`, `kdc_url` and `graphics_pipeline` compression 0.30.0; an `impersonation` other than `Off` 0.31.0. Other blocks and attributes have their own minimum versions: see the compatibility table in the [README](https://github.com/warp-tech/terraform-provider-warpgate#warpgate-compatibility).
 
 ## Attribute Reference
 
@@ -387,6 +393,7 @@ Optional:
 
 - `certificate_auth` (Block List, Max: 1) Certificate authentication for Kubernetes (see [below for nested schema](#nestedblock--kubernetes_options--certificate_auth))
 - `iam_role_auth` (Block List, Max: 1) AWS IAM authentication (EKS) instead of a token or certificate (see [below for nested schema](#nestedblock--kubernetes_options--iam_role_auth))
+- `impersonation` (String) What reaches the cluster as Impersonate-* headers: Off drops the client's, AllowAll forwards them, WarpgateUsername sets Impersonate-User to the Warpgate username
 - `token_auth` (Block List, Max: 1) Token authentication for Kubernetes (see [below for nested schema](#nestedblock--kubernetes_options--token_auth))
 
 <a id="nestedblock--kubernetes_options--tls"></a>
@@ -492,9 +499,10 @@ Required:
 
 Optional:
 
-- `compression` (String) Codec advertised to the RDP server: remotefx, or lossless when Warpgate and the target share a network
+- `compression` (String) Codec advertised to the RDP server: remotefx, lossless when Warpgate and the target share a network, or graphics_pipeline
 - `domain` (String) The RDP authentication domain (Windows domain)
 - `interactive_logon` (Boolean) Show the target's own sign-in screen instead of logging on automatically
+- `kdc_url` (String) Kerberos KDC (tcp://dc:88, udp://dc:88) or KDC proxy (https://) URL. When set, the logon uses Kerberos, falling back to NTLM; host must then be a name matching the target's TERMSRV/ SPN
 - `port` (Number) The RDP server port
 - `tls_security` (String) TLS security profile for the RDP connection: Tls12, Tls12WithLegacyCiphers, Tls10Unsafe
 - `verify_tls` (Boolean) Verify the RDP server's TLS certificate
@@ -512,10 +520,24 @@ Required:
 Optional:
 
 - `allow_insecure_algos` (Boolean) Allow insecure SSH algorithms
+- `certificate_auth` (Block List, Max: 1) Authentication with a short-lived certificate signed by a secret backend's SSH secrets engine (see [below for nested schema](#nestedblock--ssh_options--certificate_auth))
 - `iam_role_auth` (Block List, Max: 1) IAM Role authentication for SSH (see [below for nested schema](#nestedblock--ssh_options--iam_role_auth))
 - `jump_host` (String) ID of another target to use as an SSH jump host
 - `password_auth` (Block List, Max: 1) Password authentication for SSH (see [below for nested schema](#nestedblock--ssh_options--password_auth))
 - `public_key_auth` (Block List, Max: 1) Public key authentication for SSH (see [below for nested schema](#nestedblock--ssh_options--public_key_auth))
+
+<a id="nestedblock--ssh_options--certificate_auth"></a>
+### Nested Schema for `ssh_options.certificate_auth`
+
+Required:
+
+- `backend` (String) Name of the secret backend that signs the certificate
+- `role` (String) Signing role
+
+Optional:
+
+- `mount` (String) Mount of the SSH secrets engine
+
 
 <a id="nestedblock--ssh_options--iam_role_auth"></a>
 ### Nested Schema for `ssh_options.iam_role_auth`

@@ -14,11 +14,11 @@ This Terraform provider allows you to manage [Warpgate](https://github.com/warp-
 
 | Provider version | Warpgate version |
 |---|---|
+| 1.4.0 | 0.31 |
 | 1.2.0 | 0.29 |
 | <=1.11.0 | 0.28 |
 
-Versions come from the admin API schema published with each Warpgate release tag. 0.29.0 is in
-pre-release; those features ship in 0.29.0-beta.1 and later.
+Versions come from the admin API schema published with each Warpgate release tag.
 
 ## Building the Provider
 

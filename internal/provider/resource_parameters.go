@@ -10,6 +10,21 @@ import (
 	"github.com/warp-tech/terraform-provider-warpgate/internal/client"
 )
 
+// recordingsStorageKinds are the storage blocks, of which exactly one is set.
+var recordingsStorageKinds = []string{
+	"recordings_storage.0.disk",
+	"recordings_storage.0.s3",
+	"recordings_storage.0.azure",
+}
+
+// azureCredentialModes are the azure credential blocks, of which exactly one is set.
+var azureCredentialModes = []string{
+	"recordings_storage.0.azure.0.managed_identity",
+	"recordings_storage.0.azure.0.workload_identity",
+	"recordings_storage.0.azure.0.service_principal",
+	"recordings_storage.0.azure.0.developer_tools",
+}
+
 func resourceParameters() *schema.Resource {
 	intAtLeastZero := validation.ToDiagFunc(validation.IntAtLeast(0))
 
@@ -245,14 +260,11 @@ func resourceParameters() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"disk": {
-							Type:     schema.TypeList,
-							Optional: true,
-							MaxItems: 1,
-							ExactlyOneOf: []string{
-								"recordings_storage.0.disk",
-								"recordings_storage.0.s3",
-							},
-							Description: "Local filesystem storage",
+							Type:         schema.TypeList,
+							Optional:     true,
+							MaxItems:     1,
+							ExactlyOneOf: recordingsStorageKinds,
+							Description:  "Local filesystem storage",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"path": {
@@ -264,14 +276,11 @@ func resourceParameters() *schema.Resource {
 							},
 						},
 						"s3": {
-							Type:     schema.TypeList,
-							Optional: true,
-							MaxItems: 1,
-							ExactlyOneOf: []string{
-								"recordings_storage.0.disk",
-								"recordings_storage.0.s3",
-							},
-							Description: "S3 or S3-compatible object storage",
+							Type:         schema.TypeList,
+							Optional:     true,
+							MaxItems:     1,
+							ExactlyOneOf: recordingsStorageKinds,
+							Description:  "S3 or S3-compatible object storage",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"bucket": {
@@ -298,6 +307,16 @@ func resourceParameters() *schema.Resource {
 										Type:        schema.TypeString,
 										Optional:    true,
 										Description: "Key prefix prepended to every object path",
+									},
+									"scratch_path": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Local directory buffering recordings before upload, relative to the config file's directory unless absolute. Empty means data/recordings-scratch.",
+									},
+									"serve_through_warpgate": {
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Description: "Stream recordings through Warpgate instead of redirecting the browser to the storage. Needed when the browser cannot reach it.",
 									},
 									"auto_credentials": {
 										Type:     schema.TypeList,
@@ -335,6 +354,110 @@ func resourceParameters() *schema.Resource {
 													Description: "Secret access key. The API never returns it, so it is carried over from configuration on read; omit to keep the secret already stored in Warpgate.",
 												},
 											},
+										},
+									},
+								},
+							},
+						},
+						"azure": {
+							Type:         schema.TypeList,
+							Optional:     true,
+							MaxItems:     1,
+							ExactlyOneOf: recordingsStorageKinds,
+							Description:  "Azure Blob Storage",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"account": {
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "Storage account name",
+									},
+									"container": {
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "Blob container name",
+									},
+									"endpoint": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Blob service endpoint for a sovereign cloud. Empty means public Azure.",
+									},
+									"prefix": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Prefix prepended to every blob name",
+									},
+									"scratch_path": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Local directory buffering recordings before upload, relative to the config file's directory unless absolute. Empty means data/recordings-scratch.",
+									},
+									"serve_through_warpgate": {
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Description: "Stream recordings through Warpgate instead of redirecting the browser to the storage. Needed when the browser cannot reach it.",
+									},
+									"managed_identity": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										MaxItems:     1,
+										ExactlyOneOf: azureCredentialModes,
+										Description:  "Authenticate with a managed identity",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"client_id": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Description: "Client ID of a user-assigned identity. Empty selects the system-assigned one.",
+												},
+											},
+										},
+									},
+									"workload_identity": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										MaxItems:     1,
+										ExactlyOneOf: azureCredentialModes,
+										Description:  "Authenticate with a federated workload identity (AKS)",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{},
+										},
+									},
+									"service_principal": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										MaxItems:     1,
+										ExactlyOneOf: azureCredentialModes,
+										Description:  "Authenticate with an Entra ID application",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"tenant_id": {
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "Directory (tenant) ID",
+												},
+												"client_id": {
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "Application (client) ID",
+												},
+												"client_secret": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Sensitive:   true,
+													Description: "Client secret. The API never returns it, so it is carried over from configuration on read; omit to keep the secret already stored in Warpgate.",
+												},
+											},
+										},
+									},
+									"developer_tools": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										MaxItems:     1,
+										ExactlyOneOf: azureCredentialModes,
+										Description:  "Authenticate with the Azure CLI or azd login of the user Warpgate runs as",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{},
 										},
 									},
 								},
@@ -569,6 +692,9 @@ func flattenRecordingsStorage(d *schema.ResourceData, cfg client.RecordingsStora
 			"endpoint":   stringValue(cfg.Endpoint),
 			"path_style": boolValue(cfg.PathStyle),
 			"prefix":     stringValue(cfg.Prefix),
+
+			"scratch_path":           stringValue(cfg.ScratchPath),
+			"serve_through_warpgate": boolValue(cfg.ServeThroughWarpgate),
 		}
 
 		if cfg.Credentials != nil {
@@ -588,6 +714,40 @@ func flattenRecordingsStorage(d *schema.ResourceData, cfg client.RecordingsStora
 		}
 
 		return []any{map[string]any{"s3": []any{s3}}}
+	case "Azure":
+		azure := map[string]any{
+			"account":   stringValue(cfg.Account),
+			"container": stringValue(cfg.Container),
+			"endpoint":  stringValue(cfg.Endpoint),
+			"prefix":    stringValue(cfg.Prefix),
+
+			"scratch_path":           stringValue(cfg.ScratchPath),
+			"serve_through_warpgate": boolValue(cfg.ServeThroughWarpgate),
+		}
+
+		if cfg.Credentials != nil {
+			switch cfg.Credentials.Mode {
+			case "ManagedIdentity":
+				azure["managed_identity"] = []any{
+					map[string]any{"client_id": stringValue(cfg.Credentials.ClientID)},
+				}
+			case "WorkloadIdentity":
+				azure["workload_identity"] = []any{map[string]any{}}
+			case "ServicePrincipal":
+				azure["service_principal"] = []any{
+					map[string]any{
+						"tenant_id": stringValue(cfg.Credentials.TenantID),
+						"client_id": stringValue(cfg.Credentials.ClientID),
+						// Redacted by the API, like the S3 secret above.
+						"client_secret": d.Get("recordings_storage.0.azure.0.service_principal.0.client_secret"),
+					},
+				}
+			case "DeveloperTools":
+				azure["developer_tools"] = []any{map[string]any{}}
+			}
+		}
+
+		return []any{map[string]any{"azure": []any{azure}}}
 	default:
 		return nil
 	}
@@ -613,6 +773,10 @@ func buildRecordingsStorage(storage map[string]any) *client.RecordingsStorageCon
 		return &client.RecordingsStorageConfig{Kind: "Disk", Path: &path}
 	}
 
+	if azure, ok := firstBlock(storage, "azure"); ok {
+		return buildAzureRecordingsStorage(azure)
+	}
+
 	s3, ok := firstBlock(storage, "s3")
 	if !ok {
 		return nil
@@ -631,23 +795,82 @@ func buildRecordingsStorage(storage map[string]any) *client.RecordingsStorageCon
 		Prefix:    &prefix,
 	}
 
-	if endpoint := blockString(s3, "endpoint"); endpoint != "" {
-		cfg.Endpoint = &endpoint
-	}
+	setObjectStorageOptions(cfg, s3)
 
 	if static, ok := firstBlock(s3, "static_credentials"); ok {
 		accessKeyID := blockString(static, "access_key_id")
 
-		cfg.Credentials = &client.S3Credentials{Mode: "Static", AccessKeyID: &accessKeyID}
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "Static", AccessKeyID: &accessKeyID}
 		// Omitting the secret tells Warpgate to keep the one it already has.
 		if secret := blockString(static, "secret_access_key"); secret != "" {
 			cfg.Credentials.SecretAccessKey = &secret
 		}
-	} else if autos, ok := s3["auto_credentials"].([]any); ok && len(autos) > 0 {
-		cfg.Credentials = &client.S3Credentials{Mode: "Auto"}
+	} else if hasBlock(s3, "auto_credentials") {
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "Auto"}
 	}
 
 	return cfg
+}
+
+func buildAzureRecordingsStorage(azure map[string]any) *client.RecordingsStorageConfig {
+	account := blockString(azure, "account")
+	container := blockString(azure, "container")
+	prefix := blockString(azure, "prefix")
+
+	cfg := &client.RecordingsStorageConfig{
+		Kind:      "Azure",
+		Account:   &account,
+		Container: &container,
+		Prefix:    &prefix,
+	}
+
+	setObjectStorageOptions(cfg, azure)
+
+	if principal, ok := firstBlock(azure, "service_principal"); ok {
+		tenantID := blockString(principal, "tenant_id")
+		clientID := blockString(principal, "client_id")
+
+		// The API requires the field; a blank one keeps the secret Warpgate already has.
+		secret := blockString(principal, "client_secret")
+
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "ServicePrincipal", TenantID: &tenantID, ClientID: &clientID, ClientSecret: &secret}
+	} else if hasBlock(azure, "managed_identity") {
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "ManagedIdentity"}
+		// A block with nothing set arrives as nil rather than as an empty map
+		if identity, ok := firstBlock(azure, "managed_identity"); ok {
+			if clientID := blockString(identity, "client_id"); clientID != "" {
+				cfg.Credentials.ClientID = &clientID
+			}
+		}
+	} else if hasBlock(azure, "workload_identity") {
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "WorkloadIdentity"}
+	} else if hasBlock(azure, "developer_tools") {
+		cfg.Credentials = &client.RecordingsStorageCredentials{Mode: "DeveloperTools"}
+	}
+
+	return cfg
+}
+
+// setObjectStorageOptions fills the options the s3 and azure blocks share.
+func setObjectStorageOptions(cfg *client.RecordingsStorageConfig, block map[string]any) {
+	if endpoint := blockString(block, "endpoint"); endpoint != "" {
+		cfg.Endpoint = &endpoint
+	}
+
+	if scratchPath := blockString(block, "scratch_path"); scratchPath != "" {
+		cfg.ScratchPath = &scratchPath
+	}
+
+	serveThroughWarpgate := blockBool(block, "serve_through_warpgate")
+	cfg.ServeThroughWarpgate = &serveThroughWarpgate
+}
+
+// hasBlock reports whether a MaxItems:1 nested block is present, including one
+// with nothing set in it.
+func hasBlock(m map[string]any, key string) bool {
+	items, ok := m[key].([]any)
+
+	return ok && len(items) > 0
 }
 
 // firstBlock returns the single element of a MaxItems:1 nested block.

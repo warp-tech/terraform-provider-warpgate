@@ -62,6 +62,15 @@ type SSHTargetPublicKeyAuth struct {
 	KeyID string `json:"key_id,omitempty"`
 }
 
+// SSHTargetCertificateAuth represents authentication with a short-lived
+// certificate signed by a secret backend's SSH secrets engine
+type SSHTargetCertificateAuth struct {
+	Kind    string `json:"kind"`
+	Backend string `json:"backend"`
+	Mount   string `json:"mount,omitempty"`
+	Role    string `json:"role"`
+}
+
 // SSHTargetIamRoleAuth represents IAM role authentication for SSH targets
 type SSHTargetIamRoleAuth struct {
 	Kind string `json:"kind"`
@@ -174,6 +183,7 @@ type TargetRDPOptions struct {
 	Port             int           `json:"port"`
 	Username         string        `json:"username"`
 	Domain           string        `json:"domain,omitempty"`
+	KdcURL           string        `json:"kdc_url,omitempty"`
 	Auth             RDPTargetAuth `json:"auth"`
 	VerifyTLS        bool          `json:"verify_tls"`
 	Compression      string        `json:"compression"`
@@ -196,6 +206,8 @@ type TargetKubernetesOptions struct {
 	ClusterURL string               `json:"cluster_url"`
 	TLS        TLS                  `json:"tls"`
 	Auth       KubernetesTargetAuth `json:"auth"`
+	// Required by Warpgate 0.31 and newer on every write
+	Impersonation string `json:"impersonation"`
 }
 
 // TargetDataRequest is the request payload for creating/updating a target

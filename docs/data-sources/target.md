@@ -215,6 +215,7 @@ Read-Only:
 - `certificate_auth` (List of Object) (see [below for nested schema](#nestedobjatt--kubernetes_options--certificate_auth))
 - `cluster_url` (String)
 - `iam_role_auth` (List of Object) (see [below for nested schema](#nestedobjatt--kubernetes_options--iam_role_auth))
+- `impersonation` (String)
 - `tls` (List of Object) (see [below for nested schema](#nestedobjatt--kubernetes_options--tls))
 - `token_auth` (List of Object) (see [below for nested schema](#nestedobjatt--kubernetes_options--token_auth))
 
@@ -322,6 +323,7 @@ Read-Only:
 - `domain` (String)
 - `host` (String)
 - `interactive_logon` (Boolean)
+- `kdc_url` (String)
 - `password` (String)
 - `port` (Number)
 - `tls_security` (String)
@@ -335,6 +337,7 @@ Read-Only:
 Read-Only:
 
 - `allow_insecure_algos` (Boolean)
+- `certificate_auth` (List of Object) (see [below for nested schema](#nestedobjatt--ssh_options--certificate_auth))
 - `host` (String)
 - `iam_role_auth` (List of Object) (see [below for nested schema](#nestedobjatt--ssh_options--iam_role_auth))
 - `jump_host` (String)
@@ -342,6 +345,16 @@ Read-Only:
 - `port` (Number)
 - `public_key_auth` (List of Object) (see [below for nested schema](#nestedobjatt--ssh_options--public_key_auth))
 - `username` (String)
+
+<a id="nestedobjatt--ssh_options--certificate_auth"></a>
+### Nested Schema for `ssh_options.certificate_auth`
+
+Read-Only:
+
+- `backend` (String)
+- `mount` (String)
+- `role` (String)
+
 
 <a id="nestedobjatt--ssh_options--iam_role_auth"></a>
 ### Nested Schema for `ssh_options.iam_role_auth`

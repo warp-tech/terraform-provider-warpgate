@@ -57,7 +57,7 @@ type ParameterValues struct {
 }
 
 // RecordingsStorageConfig is a union discriminated on "kind": Disk carries
-// Path, S3 carries the rest. Pointers rather than omitempty values because
+// Path, S3 and Azure carry the rest. Pointers rather than omitempty values because
 // path_style and prefix are required for S3 but may be false and "".
 type RecordingsStorageConfig struct {
 	Kind string `json:"kind"`
@@ -66,21 +66,34 @@ type RecordingsStorageConfig struct {
 	Path *string `json:"path,omitempty"`
 
 	// S3
-	Bucket      *string        `json:"bucket,omitempty"`
-	Region      *string        `json:"region,omitempty"`
-	Endpoint    *string        `json:"endpoint,omitempty"`
-	PathStyle   *bool          `json:"path_style,omitempty"`
-	Prefix      *string        `json:"prefix,omitempty"`
-	Credentials *S3Credentials `json:"credentials,omitempty"`
+	Bucket    *string `json:"bucket,omitempty"`
+	Region    *string `json:"region,omitempty"`
+	PathStyle *bool   `json:"path_style,omitempty"`
+
+	// Azure
+	Account   *string `json:"account,omitempty"`
+	Container *string `json:"container,omitempty"`
+
+	// S3 and Azure
+	Endpoint             *string                       `json:"endpoint,omitempty"`
+	Prefix               *string                       `json:"prefix,omitempty"`
+	ScratchPath          *string                       `json:"scratch_path,omitempty"`
+	ServeThroughWarpgate *bool                         `json:"serve_through_warpgate,omitempty"`
+	Credentials          *RecordingsStorageCredentials `json:"credentials,omitempty"`
 }
 
-// S3Credentials is discriminated on "mode": Auto uses the ambient AWS
-// credential chain, Static an explicit pair. SecretAccessKey is redacted to
-// null on read; sending null keeps the stored secret.
-type S3Credentials struct {
+// RecordingsStorageCredentials is discriminated on "mode". S3: Auto uses the
+// ambient AWS credential chain, Static an explicit pair. Azure: ManagedIdentity
+// (ClientID picks a user-assigned one), WorkloadIdentity, ServicePrincipal
+// (TenantID, ClientID, ClientSecret) or DeveloperTools. Secrets come back
+// blank on read; leaving one out keeps the stored value.
+type RecordingsStorageCredentials struct {
 	Mode            string  `json:"mode"`
 	AccessKeyID     *string `json:"access_key_id,omitempty"`
 	SecretAccessKey *string `json:"secret_access_key,omitempty"`
+	TenantID        *string `json:"tenant_id,omitempty"`
+	ClientID        *string `json:"client_id,omitempty"`
+	ClientSecret    *string `json:"client_secret,omitempty"`
 }
 
 // PasswordPolicy represents the Warpgate password policy settings.

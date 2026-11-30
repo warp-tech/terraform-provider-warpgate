@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -23,6 +24,17 @@ func otherTargetOptionBlocks(except string) []string {
 	for _, block := range targetOptionBlocks {
 		if block != except {
 			others = append(others, block)
+		}
+	}
+	return others
+}
+
+// otherSSHAuthBlocks lists the SSH auth blocks that conflict with the given one.
+func otherSSHAuthBlocks(except string) []string {
+	var others []string
+	for _, block := range []string{"password_auth", "public_key_auth", "certificate_auth", "iam_role_auth"} {
+		if block != except {
+			others = append(others, "ssh_options.0."+block)
 		}
 	}
 	return others
@@ -140,7 +152,7 @@ func resourceTarget() *schema.Resource {
 							Type:          schema.TypeList,
 							Optional:      true,
 							MaxItems:      1,
-							ConflictsWith: []string{"ssh_options.0.public_key_auth", "ssh_options.0.iam_role_auth"},
+							ConflictsWith: otherSSHAuthBlocks("password_auth"),
 							Description:   "Password authentication for SSH",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
@@ -157,7 +169,7 @@ func resourceTarget() *schema.Resource {
 							Type:          schema.TypeList,
 							Optional:      true,
 							MaxItems:      1,
-							ConflictsWith: []string{"ssh_options.0.password_auth", "ssh_options.0.iam_role_auth"},
+							ConflictsWith: otherSSHAuthBlocks("public_key_auth"),
 							Description:   "Public key authentication for SSH",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
@@ -169,11 +181,38 @@ func resourceTarget() *schema.Resource {
 								},
 							},
 						},
+						"certificate_auth": {
+							Type:          schema.TypeList,
+							Optional:      true,
+							MaxItems:      1,
+							ConflictsWith: otherSSHAuthBlocks("certificate_auth"),
+							Description:   "Authentication with a short-lived certificate signed by a secret backend's SSH secrets engine",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"backend": {
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "Name of the secret backend that signs the certificate",
+									},
+									"mount": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Default:     "ssh",
+										Description: "Mount of the SSH secrets engine",
+									},
+									"role": {
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "Signing role",
+									},
+								},
+							},
+						},
 						"iam_role_auth": {
 							Type:          schema.TypeList,
 							Optional:      true,
 							MaxItems:      1,
-							ConflictsWith: []string{"ssh_options.0.password_auth", "ssh_options.0.public_key_auth"},
+							ConflictsWith: otherSSHAuthBlocks("iam_role_auth"),
 							Description:   "IAM Role authentication for SSH",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{},
@@ -467,6 +506,13 @@ func resourceTarget() *schema.Resource {
 								Schema: map[string]*schema.Schema{},
 							},
 						},
+						"impersonation": {
+							Type:         schema.TypeString,
+							Optional:     true,
+							Default:      "Off",
+							ValidateFunc: validation.StringInSlice([]string{"Off", "AllowAll", "WarpgateUsername"}, false),
+							Description:  "What reaches the cluster as Impersonate-* headers: Off drops the client's, AllowAll forwards them, WarpgateUsername sets Impersonate-User to the Warpgate username",
+						},
 					},
 				},
 			},
@@ -501,6 +547,12 @@ func resourceTarget() *schema.Resource {
 							Optional:    true,
 							Description: "The RDP authentication domain (Windows domain)",
 						},
+						"kdc_url": {
+							Type:         schema.TypeString,
+							Optional:     true,
+							ValidateFunc: validation.StringMatch(regexp.MustCompile(`^$|^(tcp|udp|https?)://.+`), "must be a tcp://, udp:// or http(s):// URL"),
+							Description:  "Kerberos KDC (tcp://dc:88, udp://dc:88) or KDC proxy (https://) URL. When set, the logon uses Kerberos, falling back to NTLM; host must then be a name matching the target's TERMSRV/ SPN",
+						},
 						"password": {
 							Type:        schema.TypeString,
 							Required:    true,
@@ -524,8 +576,8 @@ func resourceTarget() *schema.Resource {
 							Type:         schema.TypeString,
 							Optional:     true,
 							Default:      "remotefx",
-							ValidateFunc: validation.StringInSlice([]string{"remotefx", "lossless"}, false),
-							Description:  "Codec advertised to the RDP server: remotefx, or lossless when Warpgate and the target share a network",
+							ValidateFunc: validation.StringInSlice([]string{"remotefx", "lossless", "graphics_pipeline"}, false),
+							Description:  "Codec advertised to the RDP server: remotefx, lossless when Warpgate and the target share a network, or graphics_pipeline",
 						},
 						"interactive_logon": {
 							Type:        schema.TypeBool,
@@ -823,12 +875,23 @@ func buildSSHTargetOptions(opts map[string]any) (*client.TargetSSHOptions, error
 			Kind:  "PublicKey",
 			KeyID: keyID,
 		}
+	} else if v, ok := opts["certificate_auth"].([]any); ok && len(v) > 0 {
+		certAuth, _ := v[0].(map[string]any)
+		backend, _ := certAuth["backend"].(string)
+		mount, _ := certAuth["mount"].(string)
+		role, _ := certAuth["role"].(string)
+		auth = &client.SSHTargetCertificateAuth{
+			Kind:    "Certificate",
+			Backend: backend,
+			Mount:   mount,
+			Role:    role,
+		}
 	} else if v, ok := opts["iam_role_auth"]; ok && len(v.([]any)) > 0 {
 		auth = &client.SSHTargetIamRoleAuth{
 			Kind: "IamRole",
 		}
 	} else {
-		return nil, fmt.Errorf("SSH target requires password_auth, public_key_auth, or iam_role_auth")
+		return nil, fmt.Errorf("SSH target requires password_auth, public_key_auth, certificate_auth, or iam_role_auth")
 	}
 
 	return &client.TargetSSHOptions{
@@ -996,11 +1059,17 @@ func buildKubernetesTargetOptions(opts map[string]any) (*client.TargetKubernetes
 		return nil, fmt.Errorf("kubernetes target requires token_auth, certificate_auth, or iam_role_auth")
 	}
 
+	impersonation, _ := opts["impersonation"].(string)
+	if impersonation == "" {
+		impersonation = "Off"
+	}
+
 	return &client.TargetKubernetesOptions{
-		Kind:       "Kubernetes",
-		ClusterURL: clusterURL,
-		TLS:        tls,
-		Auth:       auth,
+		Kind:          "Kubernetes",
+		ClusterURL:    clusterURL,
+		TLS:           tls,
+		Auth:          auth,
+		Impersonation: impersonation,
 	}, nil
 }
 
@@ -1023,6 +1092,7 @@ func buildRDPTargetOptions(opts map[string]any) (*client.TargetRDPOptions, error
 		tlsSecurity = v.(string)
 	}
 
+	kdcURL, _ := opts["kdc_url"].(string)
 	compression, _ := opts["compression"].(string)
 	interactiveLogon, _ := opts["interactive_logon"].(bool)
 
@@ -1037,6 +1107,7 @@ func buildRDPTargetOptions(opts map[string]any) (*client.TargetRDPOptions, error
 		Port:             port,
 		Username:         username,
 		Domain:           domain,
+		KdcURL:           kdcURL,
 		Auth:             auth,
 		VerifyTLS:        verifyTLS,
 		Compression:      compression,
@@ -1121,6 +1192,14 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 				pkAuthMap["key_id"] = keyID
 			}
 			sshOpts["public_key_auth"] = []any{pkAuthMap}
+		case "Certificate":
+			sshOpts["certificate_auth"] = []any{
+				map[string]any{
+					"backend": auth["backend"],
+					"mount":   auth["mount"],
+					"role":    auth["role"],
+				},
+			}
 		case "IamRole":
 			sshOpts["iam_role_auth"] = []any{
 				map[string]any{},
@@ -1264,6 +1343,12 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 			return fmt.Errorf("unknown Kubernetes auth kind: %s", authKind)
 		}
 
+		// Absent before Warpgate 0.31, which behaves as Off
+		k8sOpts["impersonation"] = "Off"
+		if impersonation, ok := optionsMap["impersonation"].(string); ok && impersonation != "" {
+			k8sOpts["impersonation"] = impersonation
+		}
+
 		return d.Set("kubernetes_options", []any{k8sOpts})
 
 	case "Rdp":
@@ -1279,6 +1364,10 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 
 		if domain, ok := optionsMap["domain"].(string); ok && domain != "" {
 			rdpOpts["domain"] = domain
+		}
+
+		if kdcURL, ok := optionsMap["kdc_url"].(string); ok && kdcURL != "" {
+			rdpOpts["kdc_url"] = kdcURL
 		}
 
 		auth, ok := optionsMap["auth"].(map[string]any)

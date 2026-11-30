@@ -213,7 +213,7 @@ func TestFlattenRecordingsStorageS3KeepsConfiguredSecret(t *testing.T) {
 		Region:    stringPtr("us-east-1"),
 		PathStyle: boolPtr(false),
 		Prefix:    stringPtr(""),
-		Credentials: &client.S3Credentials{
+		Credentials: &client.RecordingsStorageCredentials{
 			Mode:        "Static",
 			AccessKeyID: stringPtr("AKIA"),
 		},
@@ -374,5 +374,106 @@ func TestCredentialPolicyRoundTripCoversEveryProtocol(t *testing.T) {
 func TestValidateCredentialPolicyAcceptsAnUnreadComputedBlock(t *testing.T) {
 	if err := validateCredentialPolicy("credential_policy", []any{nil}); err != nil {
 		t.Fatalf("expected an unread computed block to pass validation, got %v", err)
+	}
+}
+
+func TestRecordingsStorageAzureRoundTrip(t *testing.T) {
+	storage := map[string]any{
+		"azure": []any{map[string]any{
+			"account":                "warpgaterecordings",
+			"container":              "sessions",
+			"prefix":                 "prod/",
+			"serve_through_warpgate": true,
+			"service_principal": []any{map[string]any{
+				"tenant_id":     "tenant",
+				"client_id":     "client",
+				"client_secret": "secret",
+			}},
+		}},
+	}
+
+	cfg := buildRecordingsStorage(storage)
+	if cfg.Kind != "Azure" || cfg.Credentials == nil || cfg.Credentials.Mode != "ServicePrincipal" {
+		t.Fatalf("expected Azure with ServicePrincipal credentials, got %+v", cfg)
+	}
+
+	// Warpgate returns the secret blank; state keeps the configured one
+	blank := ""
+	cfg.Credentials.ClientSecret = &blank
+
+	d := schema.TestResourceDataRaw(t, resourceParameters().Schema, map[string]any{
+		"recordings_storage": []any{storage},
+	})
+	got := flattenRecordingsStorage(d, *cfg)[0].(map[string]any)["azure"].([]any)[0].(map[string]any)
+
+	if got["account"] != "warpgaterecordings" || got["container"] != "sessions" || got["prefix"] != "prod/" || got["serve_through_warpgate"] != true {
+		t.Fatalf("unexpected azure block: %v", got)
+	}
+
+	principal := got["service_principal"].([]any)[0].(map[string]any)
+	if principal["tenant_id"] != "tenant" || principal["client_id"] != "client" || principal["client_secret"] != "secret" {
+		t.Fatalf("unexpected service_principal block: %v", principal)
+	}
+}
+
+func TestBuildRecordingsStorageAzureSendsBlankClientSecret(t *testing.T) {
+	cfg := buildRecordingsStorage(map[string]any{
+		"azure": []any{map[string]any{
+			"account":   "acct",
+			"container": "sessions",
+			"service_principal": []any{map[string]any{
+				"tenant_id": "tenant",
+				"client_id": "client",
+			}},
+		}},
+	})
+
+	// Warpgate rejects a service principal without the field; nil would be omitted
+	if secret := cfg.Credentials.ClientSecret; secret == nil || *secret != "" {
+		t.Fatalf("expected a blank client_secret to be sent, got %v", secret)
+	}
+}
+
+func TestBuildRecordingsStorageAzureEmptyCredentialBlocks(t *testing.T) {
+	// A block with nothing set in it arrives as nil
+	for block, mode := range map[string]string{
+		"managed_identity":  "ManagedIdentity",
+		"workload_identity": "WorkloadIdentity",
+		"developer_tools":   "DeveloperTools",
+	} {
+		cfg := buildRecordingsStorage(map[string]any{
+			"azure": []any{map[string]any{"account": "acct", "container": "sessions", block: []any{nil}}},
+		})
+		if cfg.Credentials == nil || cfg.Credentials.Mode != mode {
+			t.Fatalf("%s: expected mode %s, got %+v", block, mode, cfg.Credentials)
+		}
+	}
+}
+
+func TestValidateAzureRequiresExactlyOneCredentialsMode(t *testing.T) {
+	azure := func(creds map[string]any) []any {
+		block := map[string]any{"account": "acct", "container": "sessions"}
+		for k, v := range creds {
+			block[k] = v
+		}
+
+		return []any{map[string]any{"azure": []any{block}}}
+	}
+
+	if diags := validateParameters(t, azure(nil)); !diags.HasError() {
+		t.Fatal("expected an error for an azure block with no credentials")
+	}
+
+	if diags := validateParameters(t, azure(map[string]any{
+		"workload_identity": []any{map[string]any{}},
+		"developer_tools":   []any{map[string]any{}},
+	})); !diags.HasError() {
+		t.Fatal("expected an error for two credential modes")
+	}
+
+	if diags := validateParameters(t, azure(map[string]any{
+		"managed_identity": []any{map[string]any{}},
+	})); diags.HasError() {
+		t.Fatalf("expected a managed_identity config to validate, got %+v", diags)
 	}
 }

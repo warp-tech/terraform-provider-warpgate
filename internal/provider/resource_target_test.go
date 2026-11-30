@@ -536,3 +536,85 @@ func TestSetTargetOptionsKeepsEncryptedSecretsFromState(t *testing.T) {
 		})
 	}
 }
+
+func TestKubernetesTargetOptionsImpersonationRoundTrip(t *testing.T) {
+	for configured, want := range map[string]string{"": "Off", "WarpgateUsername": "WarpgateUsername"} {
+		opts, err := buildKubernetesTargetOptions(map[string]any{
+			"cluster_url":   "https://k8s.example.com",
+			"tls":           []any{map[string]any{"mode": "Required", "verify": true}},
+			"iam_role_auth": []any{map[string]any{}},
+			"impersonation": configured,
+		})
+		if err != nil {
+			t.Fatalf("buildKubernetesTargetOptions returned error: %v", err)
+		}
+
+		// Warpgate rejects a Kubernetes target without the field
+		body, _ := json.Marshal(opts)
+		if !strings.Contains(string(body), `"impersonation":"`+want+`"`) {
+			t.Fatalf("expected impersonation %q in %s", want, body)
+		}
+
+		d := schema.TestResourceDataRaw(t, resourceTarget().Schema, map[string]any{})
+		if err := setTargetOptions(d, opts); err != nil {
+			t.Fatalf("setTargetOptions returned error: %v", err)
+		}
+		if got := d.Get("kubernetes_options.0.impersonation"); got != want {
+			t.Fatalf("expected impersonation %q, got %v", want, got)
+		}
+	}
+}
+
+func TestSSHTargetOptionsCertificateAuthRoundTrip(t *testing.T) {
+	opts, err := buildSSHTargetOptions(map[string]any{
+		"host":                 "ssh.example.com",
+		"port":                 22,
+		"username":             "root",
+		"allow_insecure_algos": false,
+		"certificate_auth": []any{
+			map[string]any{"backend": "vault", "mount": "ssh-prod", "role": "warpgate"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("buildSSHTargetOptions returned error: %v", err)
+	}
+
+	auth, ok := opts.Auth.(*client.SSHTargetCertificateAuth)
+	if !ok || auth.Kind != "Certificate" {
+		t.Fatalf("expected Certificate auth, got %#v", opts.Auth)
+	}
+
+	d := schema.TestResourceDataRaw(t, resourceTarget().Schema, map[string]any{})
+	if err := setTargetOptions(d, opts); err != nil {
+		t.Fatalf("setTargetOptions returned error: %v", err)
+	}
+
+	block := d.Get("ssh_options.0.certificate_auth.0").(map[string]any)
+	if block["backend"] != "vault" || block["mount"] != "ssh-prod" || block["role"] != "warpgate" {
+		t.Fatalf("unexpected certificate_auth block: %v", block)
+	}
+}
+
+func TestRDPTargetOptionsKdcURLRoundTrip(t *testing.T) {
+	opts, err := buildRDPTargetOptions(map[string]any{
+		"host":         "rdp.example.com",
+		"port":         3389,
+		"username":     "admin",
+		"password":     "secret",
+		"verify_tls":   false,
+		"tls_security": "Tls12",
+		"compression":  "graphics_pipeline",
+		"kdc_url":      "tcp://dc.example.com:88",
+	})
+	if err != nil {
+		t.Fatalf("buildRDPTargetOptions returned error: %v", err)
+	}
+
+	d := schema.TestResourceDataRaw(t, resourceTarget().Schema, map[string]any{})
+	if err := setTargetOptions(d, opts); err != nil {
+		t.Fatalf("setTargetOptions returned error: %v", err)
+	}
+	if got := d.Get("rdp_options.0.kdc_url"); got != "tcp://dc.example.com:88" {
+		t.Fatalf("expected kdc_url to round-trip, got %v", got)
+	}
+}

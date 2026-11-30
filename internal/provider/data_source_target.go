@@ -139,6 +139,30 @@ func dataSourceTarget() *schema.Resource {
 								},
 							},
 						},
+						"certificate_auth": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Authentication with a certificate signed by a secret backend's SSH secrets engine",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"backend": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Name of the secret backend that signs the certificate",
+									},
+									"mount": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Mount of the SSH secrets engine",
+									},
+									"role": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Signing role",
+									},
+								},
+							},
+						},
 						"iam_role_auth": {
 							Type:        schema.TypeList,
 							Computed:    true,
@@ -402,6 +426,11 @@ func dataSourceTarget() *schema.Resource {
 								Schema: map[string]*schema.Schema{},
 							},
 						},
+						"impersonation": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "What reaches the cluster as Impersonate-* headers",
+						},
 					},
 				},
 			},
@@ -431,6 +460,11 @@ func dataSourceTarget() *schema.Resource {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "The RDP authentication domain",
+						},
+						"kdc_url": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Kerberos KDC or KDC proxy URL",
 						},
 						"password": {
 							Type:        schema.TypeString,
