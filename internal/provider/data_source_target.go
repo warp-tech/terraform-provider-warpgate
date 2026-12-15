@@ -158,7 +158,7 @@ func dataSourceTarget() *schema.Resource {
 									"role": {
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Signing role",
+										Description: "Signing role, or the name of the signing key in an Azure Key Vault backend",
 									},
 								},
 							},
