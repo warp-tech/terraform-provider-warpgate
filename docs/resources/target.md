@@ -219,6 +219,8 @@ The following arguments are supported:
 * `ticket_max_uses` - (Optional) Maximum number of uses allowed per ticket.
 * `require_approval` - (Optional) Hold every new session to this target until an administrator approves it. Default: `false`.
 
+~> **Secret references** Wherever a target takes a password, token or private key, you can pass a reference instead of the value: `secret://<backend>/<path>[/<version>][#field]`, where `<backend>` is a `warpgate_secret_backend`. For Vault / OpenBao `<path>` is `<mount>/<secret path>` and `#field` picks a key of the KV v2 entry. For Azure Key Vault `<path>` is the secret name, `/<version>` pins a version, and `#field` picks a key of a JSON secret. The provider passes the reference through as a plain string, so Terraform does not know the target depends on the backend: add `depends_on = [warpgate_secret_backend.<name>]` so the backend is not destroyed first.
+
 One of the following option blocks must be specified:
 
 * `ssh_options` - (Optional) SSH target configuration block.
@@ -231,10 +233,10 @@ One of the following option blocks must be specified:
     * `password` - (Required) The password for SSH authentication.
   * `public_key_auth` - (Optional) Public key authentication for SSH. Conflicts with the other auth blocks.
     * `key_id` - (Optional) Specific stored client key ID (`warpgate_ssh_key.id`) to authenticate with. Omitted uses default keys.
-  * `certificate_auth` - (Optional) Authenticate with a short-lived certificate signed by a secret backend's SSH secrets engine (Vault / OpenBao). The backend itself is set up in Warpgate, not by this provider. Conflicts with the other auth blocks.
+  * `certificate_auth` - (Optional) Authenticate with a short-lived certificate signed by a secret backend's SSH secrets engine (Vault / OpenBao) or signed with a key in an Azure Key Vault. Set the backend up with `warpgate_secret_backend`. Conflicts with the other auth blocks.
     * `backend` - (Required) Name of the secret backend.
-    * `mount` - (Optional) Mount of the SSH secrets engine. Default: `ssh`.
-    * `role` - (Required) Signing role.
+    * `mount` - (Optional) Mount of the SSH secrets engine. Default: `ssh`. Ignored by an Azure Key Vault backend.
+    * `role` - (Required) Signing role, or the name of the signing key in an Azure Key Vault backend.
   * `iam_role_auth` - (Optional) AWS IAM Role authentication for SSH. Conflicts with the other auth blocks.
 
 * `http_options` - (Optional) HTTP target configuration block.
@@ -532,11 +534,11 @@ Optional:
 Required:
 
 - `backend` (String) Name of the secret backend that signs the certificate
-- `role` (String) Signing role
+- `role` (String) Signing role, or the name of the signing key in an Azure Key Vault backend
 
 Optional:
 
-- `mount` (String) Mount of the SSH secrets engine
+- `mount` (String) Mount of the SSH secrets engine. Default: ssh. Ignored by an Azure Key Vault backend.
 
 
 <a id="nestedblock--ssh_options--iam_role_auth"></a>
