@@ -43,11 +43,18 @@ type ParameterValues struct {
 	LPUserAutoUnlock                 bool                         `json:"lp_user_auto_unlock"`
 	LPUserLockoutDurationSeconds     int                          `json:"lp_user_lockout_duration_seconds"`
 	LPUserExemptAdmins               bool                         `json:"lp_user_exempt_admins"`
+	LPPreauthMaxConnections          int                          `json:"lp_preauth_max_connections"`
+	LPPreauthMaxConnectionsPerSource int                          `json:"lp_preauth_max_connections_per_source"`
+	LPPreauthTimeoutSeconds          int                          `json:"lp_preauth_timeout_seconds"`
 	Banner                           string                       `json:"banner"`
 	WebClientsEnabled                bool                         `json:"web_clients_enabled"`
 	AnalyticsConsent                 string                       `json:"analytics_consent"`
 	AnalyticsNormal                  bool                         `json:"analytics_normal"`
 	SSHHostKeyVerification           string                       `json:"ssh_host_key_verification"`
+	SSHPostQuantumHostKeyEnabled     bool                         `json:"ssh_post_quantum_host_key_enabled"`
+	PostQuantumOnlyClients           []string                     `json:"post_quantum_only_clients"`
+	PostQuantumOnlyTargets           []string                     `json:"post_quantum_only_targets"`
+	PostQuantumOnlyServices          []string                     `json:"post_quantum_only_services"`
 	WebAuthMaxAgeSeconds             int64                        `json:"web_auth_max_age_seconds,omitempty"`
 	WebApprovalGracePeriodSeconds    int64                        `json:"web_approval_grace_period_seconds,omitempty"`
 	AdminApprovalTimeoutSeconds      int64                        `json:"admin_approval_timeout_seconds,omitempty"`
@@ -142,17 +149,25 @@ type ParametersUpdateRequest struct {
 	LPUserAutoUnlock                 *bool                         `json:"lp_user_auto_unlock,omitempty"`
 	LPUserLockoutDurationSeconds     *int                          `json:"lp_user_lockout_duration_seconds,omitempty"`
 	LPUserExemptAdmins               *bool                         `json:"lp_user_exempt_admins,omitempty"`
+	LPPreauthMaxConnections          *int                          `json:"lp_preauth_max_connections,omitempty"`
+	LPPreauthMaxConnectionsPerSource *int                          `json:"lp_preauth_max_connections_per_source,omitempty"`
+	LPPreauthTimeoutSeconds          *int                          `json:"lp_preauth_timeout_seconds,omitempty"`
 	Banner                           *string                       `json:"banner,omitempty"`
 	WebClientsEnabled                *bool                         `json:"web_clients_enabled,omitempty"`
 	AnalyticsConsent                 *string                       `json:"analytics_consent,omitempty"`
 	AnalyticsNormal                  *bool                         `json:"analytics_normal,omitempty"`
 	SSHHostKeyVerification           *string                       `json:"ssh_host_key_verification,omitempty"`
-	WebAuthMaxAgeSeconds             *int64                        `json:"web_auth_max_age_seconds,omitempty"`
-	WebApprovalGracePeriodSeconds    *int64                        `json:"web_approval_grace_period_seconds,omitempty"`
-	AdminApprovalTimeoutSeconds      *int64                        `json:"admin_approval_timeout_seconds,omitempty"`
-	AdminApprovalGracePeriodSeconds  *int64                        `json:"admin_approval_grace_period_seconds,omitempty"`
-	RecordingsEnable                 *bool                         `json:"recordings_enable,omitempty"`
-	RecordingsStorage                *RecordingsStorageConfig      `json:"recordings_storage,omitempty"`
+	SSHPostQuantumHostKeyEnabled     *bool                         `json:"ssh_post_quantum_host_key_enabled,omitempty"`
+	// A nil list is left out, keeping the stored policy; an empty one clears it.
+	PostQuantumOnlyClients          *[]string                `json:"post_quantum_only_clients,omitempty"`
+	PostQuantumOnlyTargets          *[]string                `json:"post_quantum_only_targets,omitempty"`
+	PostQuantumOnlyServices         *[]string                `json:"post_quantum_only_services,omitempty"`
+	WebAuthMaxAgeSeconds            *int64                   `json:"web_auth_max_age_seconds,omitempty"`
+	WebApprovalGracePeriodSeconds   *int64                   `json:"web_approval_grace_period_seconds,omitempty"`
+	AdminApprovalTimeoutSeconds     *int64                   `json:"admin_approval_timeout_seconds,omitempty"`
+	AdminApprovalGracePeriodSeconds *int64                   `json:"admin_approval_grace_period_seconds,omitempty"`
+	RecordingsEnable                *bool                    `json:"recordings_enable,omitempty"`
+	RecordingsStorage               *RecordingsStorageConfig `json:"recordings_storage,omitempty"`
 }
 
 // GetParameters retrieves the global parameters from Warpgate

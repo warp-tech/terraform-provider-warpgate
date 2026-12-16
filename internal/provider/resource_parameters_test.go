@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -475,5 +476,98 @@ func TestValidateAzureRequiresExactlyOneCredentialsMode(t *testing.T) {
 		"managed_identity": []any{map[string]any{}},
 	})); diags.HasError() {
 		t.Fatalf("expected a managed_identity config to validate, got %+v", diags)
+	}
+}
+
+func TestPostQuantumPolicyValidation(t *testing.T) {
+	for key, values := range map[string][]string{
+		"post_quantum_only_clients":  postQuantumClientProtocols,
+		"post_quantum_only_targets":  postQuantumTargetProtocols,
+		"post_quantum_only_services": postQuantumServices,
+	} {
+		for _, value := range values {
+			diags := resourceParameters().Validate(terraform.NewResourceConfigRaw(map[string]any{
+				"allow_own_credential_management": true,
+				key:                               []any{value},
+			}))
+			if diags.HasError() {
+				t.Fatalf("expected %s = [%q] to validate, got %+v", key, value, diags)
+			}
+		}
+
+		diags := resourceParameters().Validate(terraform.NewResourceConfigRaw(map[string]any{
+			"allow_own_credential_management": true,
+			key:                               []any{"ssh"},
+		}))
+		if !diags.HasError() {
+			t.Fatalf("expected %s to reject a value spelled differently from the API", key)
+		}
+	}
+
+	// Vnc has no target-side post-quantum policy.
+	diags := resourceParameters().Validate(terraform.NewResourceConfigRaw(map[string]any{
+		"allow_own_credential_management": true,
+		"post_quantum_only_targets":       []any{"Vnc"},
+	}))
+	if !diags.HasError() {
+		t.Fatal("expected post_quantum_only_targets to reject Vnc")
+	}
+}
+
+func TestPreauthLimitsValidation(t *testing.T) {
+	for _, tc := range []struct {
+		key   string
+		value int
+		valid bool
+	}{
+		{"lp_preauth_max_connections", 1, true},
+		{"lp_preauth_max_connections", 100000, true},
+		{"lp_preauth_max_connections", 0, false},
+		{"lp_preauth_max_connections", 100001, false},
+		{"lp_preauth_max_connections_per_source", 32, true},
+		{"lp_preauth_max_connections_per_source", 0, false},
+		{"lp_preauth_timeout_seconds", 1, true},
+		{"lp_preauth_timeout_seconds", 0, false},
+	} {
+		diags := resourceParameters().Validate(terraform.NewResourceConfigRaw(map[string]any{
+			"allow_own_credential_management": true,
+			tc.key:                            tc.value,
+		}))
+		if diags.HasError() == tc.valid {
+			t.Fatalf("%s = %d: expected valid=%v, got %+v", tc.key, tc.value, tc.valid, diags)
+		}
+	}
+}
+
+// The update is partial: an unconfigured policy must stay out of the request,
+// while an empty one must reach the API to clear the stored policy.
+func TestPostQuantumPolicyRequestEncoding(t *testing.T) {
+	empty := []string{}
+	body, err := json.Marshal(client.ParametersUpdateRequest{PostQuantumOnlyClients: &empty})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var sent map[string]any
+	if err := json.Unmarshal(body, &sent); err != nil {
+		t.Fatal(err)
+	}
+
+	if clients, ok := sent["post_quantum_only_clients"]; !ok || len(clients.([]any)) != 0 {
+		t.Fatalf("expected an empty post_quantum_only_clients, got %s", body)
+	}
+
+	for _, key := range []string{"post_quantum_only_targets", "post_quantum_only_services", "ssh_post_quantum_host_key_enabled", "lp_preauth_max_connections"} {
+		if _, ok := sent[key]; ok {
+			t.Fatalf("expected the unset %s to stay out of the request, got %s", key, body)
+		}
+	}
+}
+
+func TestOptionalStringSetPointerUnsetIsNil(t *testing.T) {
+	d := schema.TestResourceDataRaw(t, resourceParameters().Schema, map[string]any{})
+
+	if policy := optionalStringSetPointer(d, "post_quantum_only_clients"); policy != nil {
+		t.Fatalf("expected nil for an unconfigured policy, got %v", *policy)
 	}
 }

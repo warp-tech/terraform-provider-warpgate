@@ -24,6 +24,8 @@ const (
 type TLS struct {
 	Mode   TLSMode `json:"mode"`
 	Verify bool    `json:"verify"`
+	// Normal or PostQuantumOnly (Warpgate 0.32 and later); empty is left out.
+	CryptoLevel string `json:"crypto_level,omitempty"`
 }
 
 // Target represents a Warpgate target
@@ -78,13 +80,16 @@ type SSHTargetIamRoleAuth struct {
 
 // TargetSSHOptions represents options for SSH targets
 type TargetSSHOptions struct {
-	Kind               string        `json:"kind"`
-	Host               string        `json:"host"`
-	Port               int           `json:"port"`
-	Username           string        `json:"username"`
-	AllowInsecureAlgos bool          `json:"allow_insecure_algos"`
-	Auth               SSHTargetAuth `json:"auth"`
-	JumpHost           string        `json:"jump_host,omitempty"`
+	Kind               string `json:"kind"`
+	Host               string `json:"host"`
+	Port               int    `json:"port"`
+	Username           string `json:"username"`
+	AllowInsecureAlgos bool   `json:"allow_insecure_algos"`
+	// AllowLegacy, Modern or PostQuantumOnly (Warpgate 0.32 and later); empty is
+	// left out, and Warpgate then derives it from AllowInsecureAlgos.
+	CryptoLevel string        `json:"crypto_level,omitempty"`
+	Auth        SSHTargetAuth `json:"auth"`
+	JumpHost    string        `json:"jump_host,omitempty"`
 }
 
 // TargetHTTPOptions represents options for HTTP targets

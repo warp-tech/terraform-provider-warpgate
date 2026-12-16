@@ -246,6 +246,9 @@ tofu import warpgate_parameters.global_settings parameters
 - `lp_ip_max_attempts` (Number) Maximum failed login attempts per IP address.
 - `lp_ip_max_block_duration_seconds` (Number) Maximum IP block duration in seconds.
 - `lp_ip_time_window_seconds` (Number) Time window for failed login attempts per IP address, in seconds.
+- `lp_preauth_max_connections` (Number) Maximum connections that have not authenticated yet, across all listeners. Requires Warpgate 0.32 or later.
+- `lp_preauth_max_connections_per_source` (Number) Maximum connections that have not authenticated yet, from one source address. Requires Warpgate 0.32 or later.
+- `lp_preauth_timeout_seconds` (Number) Time a connection has to authenticate, in seconds. Reaching it counts as a failed login attempt for its source address. Requires Warpgate 0.32 or later.
 - `lp_user_auto_unlock` (Boolean) Automatically unlock users after the lockout duration.
 - `lp_user_exempt_admins` (Boolean) Exempt administrators from user login protection lockouts.
 - `lp_user_lockout_duration_seconds` (Number) User lockout duration in seconds.
@@ -257,6 +260,9 @@ tofu import warpgate_parameters.global_settings parameters
 - `open_targets_in_new_tab` (String) How the portal decides whether targets open in a new browser tab.
 - `password_login_mode` (String) How the password login form is presented on the gateway login page.
 - `password_policy` (Block List, Max: 1) Password policy rules. (see [below for nested schema](#nestedblock--password_policy))
+- `post_quantum_only_clients` (Set of String) Protocols whose clients must use a post-quantum key exchange: `Http`, `Ssh`, `MySql`, `Postgres`, `Kubernetes`, `Vnc`, `Rdp`. Warpgate refuses a policy that would lock out the connection making the change. An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.
+- `post_quantum_only_services` (Set of String) Services Warpgate must reach with a post-quantum key exchange: `Ldap`, `Sso`, `SecretBackends`, `RecordingStorage`, `Aws`, `Gitops`, `Analytics`. An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.
+- `post_quantum_only_targets` (Set of String) Protocols whose targets Warpgate must reach with a post-quantum key exchange: `Http`, `Ssh`, `MySql`, `Postgres`, `Kubernetes`, `Rdp`. An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.
 - `rate_limit_bytes_per_second` (Number) Global bandwidth limit
 - `record_desktop_keyboard_input` (Boolean) Record keyboard input in RDP and VNC session recordings.
 - `record_scp` (Boolean) Record SCP sessions.
@@ -267,6 +273,7 @@ tofu import warpgate_parameters.global_settings parameters
 - `ssh_client_auth_password` (Boolean) Enable SSH password authentication
 - `ssh_client_auth_publickey` (Boolean) Enable SSH public key authentication
 - `ssh_host_key_verification` (String) What to do when a target's SSH host key isn't in the known hosts list.
+- `ssh_post_quantum_host_key_enabled` (Boolean) Offer the ssh-mldsa44-ed25519 host key to SSH clients. Requires Warpgate 0.32 or later.
 - `target_click_action` (String) Action to take when clicking a target.
 - `ticket_auto_approve_existing_access` (Boolean) Automatically approve ticket requests when the requester already has access.
 - `ticket_max_duration_seconds` (Number) Maximum ticket duration in seconds.

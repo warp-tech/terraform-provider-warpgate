@@ -3,7 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -25,6 +27,14 @@ var azureCredentialModes = []string{
 	"recordings_storage.0.azure.0.developer_tools",
 }
 
+// The values each post-quantum policy list takes, as the admin API spells them.
+var (
+	postQuantumClientProtocols = []string{"Http", "Ssh", "MySql", "Postgres", "Kubernetes", "Vnc", "Rdp"}
+	postQuantumTargetProtocols = []string{"Http", "Ssh", "MySql", "Postgres", "Kubernetes", "Rdp"}
+	postQuantumServices        = []string{"Ldap", "Sso", "SecretBackends", "RecordingStorage", "Aws", "Gitops", "Analytics"}
+	postQuantumPolicyKeys      = []string{"post_quantum_only_clients", "post_quantum_only_targets", "post_quantum_only_services"}
+)
+
 func resourceParameters() *schema.Resource {
 	intAtLeastZero := validation.ToDiagFunc(validation.IntAtLeast(0))
 
@@ -33,6 +43,7 @@ func resourceParameters() *schema.Resource {
 		ReadContext:   resourceParametersRead,
 		UpdateContext: resourceParametersUpdate,
 		DeleteContext: resourceParametersDelete,
+		CustomizeDiff: clearConfiguredEmptyPostQuantumPolicies,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -213,6 +224,18 @@ func resourceParameters() *schema.Resource {
 			"lp_user_exempt_admins": optionalComputedBoolParameter(
 				"Exempt administrators from user login protection lockouts.",
 			),
+			"lp_preauth_max_connections": optionalIntParameter(
+				"Maximum connections that have not authenticated yet, across all listeners. Requires Warpgate 0.32 or later.",
+				validation.ToDiagFunc(validation.IntBetween(1, 100000)),
+			),
+			"lp_preauth_max_connections_per_source": optionalIntParameter(
+				"Maximum connections that have not authenticated yet, from one source address. Requires Warpgate 0.32 or later.",
+				validation.ToDiagFunc(validation.IntBetween(1, 100000)),
+			),
+			"lp_preauth_timeout_seconds": optionalIntParameter(
+				"Time a connection has to authenticate, in seconds. Reaching it counts as a failed login attempt for its source address. Requires Warpgate 0.32 or later.",
+				validation.ToDiagFunc(validation.IntAtLeast(1)),
+			),
 			"banner": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -229,6 +252,24 @@ func resourceParameters() *schema.Resource {
 				Description:  "What to do when a target's SSH host key isn't in the known hosts list.",
 				ValidateFunc: validation.StringInSlice([]string{"Prompt", "AutoAccept", "AutoReject", "Ignore"}, false),
 			},
+			"ssh_post_quantum_host_key_enabled": optionalComputedBoolParameter(
+				"Offer the ssh-mldsa44-ed25519 host key to SSH clients. Requires Warpgate 0.32 or later.",
+			),
+			"post_quantum_only_clients": postQuantumPolicyParameter(
+				"Protocols whose clients must use a post-quantum key exchange: "+quotedList(postQuantumClientProtocols)+
+					". Warpgate refuses a policy that would lock out the connection making the change. An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.",
+				postQuantumClientProtocols,
+			),
+			"post_quantum_only_targets": postQuantumPolicyParameter(
+				"Protocols whose targets Warpgate must reach with a post-quantum key exchange: "+quotedList(postQuantumTargetProtocols)+
+					". An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.",
+				postQuantumTargetProtocols,
+			),
+			"post_quantum_only_services": postQuantumPolicyParameter(
+				"Services Warpgate must reach with a post-quantum key exchange: "+quotedList(postQuantumServices)+
+					". An empty set clears the policy; leaving the attribute out keeps the stored one. Requires Warpgate 0.32 or later.",
+				postQuantumServices,
+			),
 			// 0 is rejected: the API distinguishes unset (reauthentication never
 			// required) from 0 (reauthentication required on every action), and
 			// the unset value reads back as 0, inviting the wrong meaning.
@@ -489,6 +530,51 @@ func optionalComputedBoolParameter(description string) *schema.Schema {
 	}
 }
 
+// postQuantumPolicyParameter is a set of the given values. Optional and computed:
+// unset keeps the stored policy, and clearConfiguredEmptyPostQuantumPolicies
+// turns an explicitly empty set into a planned change.
+func postQuantumPolicyParameter(description string, values []string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeSet,
+		Optional:    true,
+		Computed:    true,
+		Description: description,
+		Elem: &schema.Schema{
+			Type:         schema.TypeString,
+			ValidateFunc: validation.StringInSlice(values, false),
+		},
+	}
+}
+
+func quotedList(values []string) string {
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = "`" + value + "`"
+	}
+
+	return strings.Join(quoted, ", ")
+}
+
+// clearConfiguredEmptyPostQuantumPolicies plans an empty policy when the
+// configuration sets one: for an optional and computed set the SDK otherwise
+// keeps the stored value, and the policy could never be cleared.
+func clearConfiguredEmptyPostQuantumPolicies(_ context.Context, d *schema.ResourceDiff, _ any) error {
+	for _, key := range postQuantumPolicyKeys {
+		value, diags := d.GetRawConfigAt(cty.GetAttrPath(key))
+		if diags.HasError() || !value.IsKnown() || value.IsNull() || value.LengthInt() > 0 {
+			continue
+		}
+
+		if old, _ := d.GetChange(key); old.(*schema.Set).Len() > 0 {
+			if err := d.SetNew(key, []any{}); err != nil {
+				return fmt.Errorf("failed to plan an empty %s: %w", key, err)
+			}
+		}
+	}
+
+	return nil
+}
+
 func optionalIntParameter(description string, validateFunc schema.SchemaValidateDiagFunc) *schema.Schema {
 	return &schema.Schema{
 		Type:             schema.TypeInt,
@@ -574,11 +660,18 @@ func resourceParametersRead(ctx context.Context, d *schema.ResourceData, meta an
 		{"lp_user_auto_unlock", params.LPUserAutoUnlock},
 		{"lp_user_lockout_duration_seconds", params.LPUserLockoutDurationSeconds},
 		{"lp_user_exempt_admins", params.LPUserExemptAdmins},
+		{"lp_preauth_max_connections", params.LPPreauthMaxConnections},
+		{"lp_preauth_max_connections_per_source", params.LPPreauthMaxConnectionsPerSource},
+		{"lp_preauth_timeout_seconds", params.LPPreauthTimeoutSeconds},
 		{"banner", params.Banner},
 		{"web_clients_enabled", params.WebClientsEnabled},
 		{"analytics_consent", params.AnalyticsConsent},
 		{"analytics_normal", params.AnalyticsNormal},
 		{"ssh_host_key_verification", params.SSHHostKeyVerification},
+		{"ssh_post_quantum_host_key_enabled", params.SSHPostQuantumHostKeyEnabled},
+		{"post_quantum_only_clients", stringsToAny(params.PostQuantumOnlyClients)},
+		{"post_quantum_only_targets", stringsToAny(params.PostQuantumOnlyTargets)},
+		{"post_quantum_only_services", stringsToAny(params.PostQuantumOnlyServices)},
 		{"web_auth_max_age_seconds", int(params.WebAuthMaxAgeSeconds)},
 		{"web_approval_grace_period_seconds", int(params.WebApprovalGracePeriodSeconds)},
 		{"admin_approval_timeout_seconds", int(params.AdminApprovalTimeoutSeconds)},
@@ -645,11 +738,18 @@ func expandParametersUpdateRequest(d *schema.ResourceData) *client.ParametersUpd
 		LPUserAutoUnlock:                 optionalBoolPointer(d, "lp_user_auto_unlock"),
 		LPUserLockoutDurationSeconds:     optionalIntPointer(d, "lp_user_lockout_duration_seconds"),
 		LPUserExemptAdmins:               optionalBoolPointer(d, "lp_user_exempt_admins"),
+		LPPreauthMaxConnections:          optionalIntPointer(d, "lp_preauth_max_connections"),
+		LPPreauthMaxConnectionsPerSource: optionalIntPointer(d, "lp_preauth_max_connections_per_source"),
+		LPPreauthTimeoutSeconds:          optionalIntPointer(d, "lp_preauth_timeout_seconds"),
 		Banner:                           optionalStringPointer(d, "banner"),
 		WebClientsEnabled:                optionalBoolPointer(d, "web_clients_enabled"),
 		AnalyticsConsent:                 optionalStringPointer(d, "analytics_consent"),
 		AnalyticsNormal:                  optionalBoolPointer(d, "analytics_normal"),
 		SSHHostKeyVerification:           optionalStringPointer(d, "ssh_host_key_verification"),
+		SSHPostQuantumHostKeyEnabled:     optionalBoolPointer(d, "ssh_post_quantum_host_key_enabled"),
+		PostQuantumOnlyClients:           optionalStringSetPointer(d, "post_quantum_only_clients"),
+		PostQuantumOnlyTargets:           optionalStringSetPointer(d, "post_quantum_only_targets"),
+		PostQuantumOnlyServices:          optionalStringSetPointer(d, "post_quantum_only_services"),
 		WebAuthMaxAgeSeconds:             optionalInt64Pointer(d, "web_auth_max_age_seconds"),
 		WebApprovalGracePeriodSeconds:    optionalInt64Pointer(d, "web_approval_grace_period_seconds"),
 		AdminApprovalTimeoutSeconds:      optionalInt64Pointer(d, "admin_approval_timeout_seconds"),
