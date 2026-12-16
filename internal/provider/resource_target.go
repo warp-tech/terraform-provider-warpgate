@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -140,8 +141,16 @@ func resourceTarget() *schema.Resource {
 						"allow_insecure_algos": {
 							Type:        schema.TypeBool,
 							Optional:    true,
-							Default:     false,
-							Description: "Allow insecure SSH algorithms",
+							Computed:    true,
+							Description: "Allow insecure SSH algorithms. `crypto_level` takes precedence when set.",
+							Deprecated:  "Use crypto_level = \"AllowLegacy\" on Warpgate 0.32 and later.",
+						},
+						"crypto_level": {
+							Type:         schema.TypeString,
+							Optional:     true,
+							Computed:     true,
+							ValidateFunc: validation.StringInSlice(sshCryptoLevels, false),
+							Description:  "Algorithms Warpgate offers the target: `AllowLegacy` adds SHA-1 key exchanges and MACs, CBC ciphers, 3DES, DSA and RSA-SHA1; `Modern` the current secure ones; `PostQuantumOnly` only post-quantum hybrid key exchanges. Unset keeps the target's current level, or follows `allow_insecure_algos` when that is set. Requires Warpgate 0.32 or later.",
 						},
 						"jump_host": {
 							Type:        schema.TypeString,
@@ -254,6 +263,13 @@ func resourceTarget() *schema.Resource {
 										Required:    true,
 										Description: "Verify TLS certificates",
 									},
+									"crypto_level": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ValidateFunc: validation.StringInSlice(tlsCryptoLevels, false),
+										Description:  "Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.",
+									},
 								},
 							},
 						},
@@ -331,6 +347,13 @@ func resourceTarget() *schema.Resource {
 										Type:        schema.TypeBool,
 										Required:    true,
 										Description: "Verify TLS certificates",
+									},
+									"crypto_level": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ValidateFunc: validation.StringInSlice(tlsCryptoLevels, false),
+										Description:  "Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.",
 									},
 								},
 							},
@@ -415,6 +438,13 @@ func resourceTarget() *schema.Resource {
 										Required:    true,
 										Description: "Verify TLS certificates",
 									},
+									"crypto_level": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ValidateFunc: validation.StringInSlice(tlsCryptoLevels, false),
+										Description:  "Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.",
+									},
 								},
 							},
 						},
@@ -453,6 +483,13 @@ func resourceTarget() *schema.Resource {
 										Type:        schema.TypeBool,
 										Required:    true,
 										Description: "Verify TLS certificates",
+									},
+									"crypto_level": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ValidateFunc: validation.StringInSlice(tlsCryptoLevels, false),
+										Description:  "Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.",
 									},
 								},
 							},
@@ -800,7 +837,9 @@ func buildTargetOptions(d *schema.ResourceData) (client.TargetOptions, error) {
 	// Check for SSH options
 	if v, ok := d.GetOk("ssh_options"); ok && len(v.([]any)) > 0 {
 		sshOpts := v.([]any)[0].(map[string]any)
-		return buildSSHTargetOptions(sshOpts)
+		return buildSSHTargetOptions(sshOpts,
+			configuredValueAtPath(d, cty.GetAttrPath("ssh_options").IndexInt(0).GetAttr("crypto_level")),
+			configuredValueAtPath(d, cty.GetAttrPath("ssh_options").IndexInt(0).GetAttr("allow_insecure_algos")))
 	}
 
 	// Check for HTTP options
@@ -843,11 +882,13 @@ func buildTargetOptions(d *schema.ResourceData) (client.TargetOptions, error) {
 }
 
 // buildSSHTargetOptions creates SSH target options from the resource data map.
-func buildSSHTargetOptions(opts map[string]any) (*client.TargetSSHOptions, error) {
+// levelConfigured and insecureConfigured say whether crypto_level and
+// allow_insecure_algos are in the configuration rather than read back.
+func buildSSHTargetOptions(opts map[string]any, levelConfigured, insecureConfigured bool) (*client.TargetSSHOptions, error) {
 	host := opts["host"].(string)
 	port := opts["port"].(int)
 	username := opts["username"].(string)
-	allowInsecureAlgos := opts["allow_insecure_algos"].(bool)
+	cryptoLevel, allowInsecureAlgos := sshCryptoLevel(opts, levelConfigured, insecureConfigured)
 
 	var jumpHost string
 	if jh, ok := opts["jump_host"]; ok && jh != nil {
@@ -900,6 +941,7 @@ func buildSSHTargetOptions(opts map[string]any) (*client.TargetSSHOptions, error
 		Port:               port,
 		Username:           username,
 		AllowInsecureAlgos: allowInsecureAlgos,
+		CryptoLevel:        cryptoLevel,
 		Auth:               auth,
 		JumpHost:           jumpHost,
 	}, nil
@@ -1162,6 +1204,7 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 			"port":                 optionsMap["port"],
 			"username":             optionsMap["username"],
 			"allow_insecure_algos": optionsMap["allow_insecure_algos"],
+			"crypto_level":         stringOrEmpty(optionsMap["crypto_level"]),
 		}
 
 		if jumpHost, ok := optionsMap["jump_host"].(string); ok && jumpHost != "" {
@@ -1217,8 +1260,9 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 		}
 
 		tlsOpts := map[string]any{
-			"mode":   tls["mode"],
-			"verify": tls["verify"],
+			"mode":         tls["mode"],
+			"verify":       tls["verify"],
+			"crypto_level": stringOrEmpty(tls["crypto_level"]),
 		}
 
 		httpOpts := map[string]any{
@@ -1243,8 +1287,9 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 		}
 
 		tlsOpts := map[string]any{
-			"mode":   tls["mode"],
-			"verify": tls["verify"],
+			"mode":         tls["mode"],
+			"verify":       tls["verify"],
+			"crypto_level": stringOrEmpty(tls["crypto_level"]),
 		}
 
 		mysqlOpts := map[string]any{
@@ -1267,8 +1312,9 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 		}
 
 		tlsOpts := map[string]any{
-			"mode":   tls["mode"],
-			"verify": tls["verify"],
+			"mode":         tls["mode"],
+			"verify":       tls["verify"],
+			"crypto_level": stringOrEmpty(tls["crypto_level"]),
 		}
 
 		pgOpts := map[string]any{
@@ -1303,8 +1349,9 @@ func setTargetOptions(d *schema.ResourceData, options any) error {
 		}
 
 		tlsOpts := map[string]any{
-			"mode":   tls["mode"],
-			"verify": tls["verify"],
+			"mode":         tls["mode"],
+			"verify":       tls["verify"],
+			"crypto_level": stringOrEmpty(tls["crypto_level"]),
 		}
 
 		k8sOpts := map[string]any{
@@ -1493,9 +1540,48 @@ func parseTLSConfig(tlsData []any) (client.TLS, error) {
 	tlsMap := tlsData[0].(map[string]any)
 	mode := client.TLSMode(tlsMap["mode"].(string))
 	verify := tlsMap["verify"].(bool)
+	cryptoLevel, _ := tlsMap["crypto_level"].(string)
 
 	return client.TLS{
-		Mode:   mode,
-		Verify: verify,
+		Mode:        mode,
+		Verify:      verify,
+		CryptoLevel: cryptoLevel,
 	}, nil
+}
+
+// The crypto levels of SSH targets and of TLS connections to targets, as the
+// admin API spells them.
+var (
+	sshCryptoLevels = []string{"AllowLegacy", "Modern", "PostQuantumOnly"}
+	tlsCryptoLevels = []string{"Normal", "PostQuantumOnly"}
+)
+
+// sshCryptoLevel decides the crypto level to send, and allow_insecure_algos to
+// match it. A configured crypto_level wins, as in Warpgate. Otherwise
+// allow_insecure_algos = true means AllowLegacy, and an explicit false moves an
+// AllowLegacy target to Modern. Otherwise the target keeps its current level,
+// so a level set outside Terraform survives an update; an empty level, on
+// create, is left for Warpgate to derive from allow_insecure_algos.
+func sshCryptoLevel(opts map[string]any, levelConfigured, insecureConfigured bool) (string, bool) {
+	level, _ := opts["crypto_level"].(string)
+	insecure, _ := opts["allow_insecure_algos"].(bool)
+
+	switch {
+	case levelConfigured:
+	case insecure:
+		level = "AllowLegacy"
+	case insecureConfigured && level == "AllowLegacy":
+		level = "Modern"
+	}
+
+	if level == "" {
+		return "", insecure
+	}
+
+	return level, level == "AllowLegacy"
+}
+
+func stringOrEmpty(value any) string {
+	s, _ := value.(string)
+	return s
 }

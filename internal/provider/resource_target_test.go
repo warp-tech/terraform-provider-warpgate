@@ -313,7 +313,7 @@ func TestBuildSSHTargetOptionsWithKeyIDAndJumpHost(t *testing.T) {
 				"key_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 			},
 		},
-	})
+	}, false, false)
 	if err != nil {
 		t.Fatalf("buildSSHTargetOptions returned error: %v", err)
 	}
@@ -379,7 +379,7 @@ func TestBuildSSHTargetOptionsWithEmptyPublicKeyAuthBlock(t *testing.T) {
 		"username":             "root",
 		"allow_insecure_algos": false,
 		"public_key_auth":      []any{nil},
-	})
+	}, false, false)
 	if err != nil {
 		t.Fatalf("buildSSHTargetOptions returned error: %v", err)
 	}
@@ -574,7 +574,7 @@ func TestSSHTargetOptionsCertificateAuthRoundTrip(t *testing.T) {
 		"certificate_auth": []any{
 			map[string]any{"backend": "vault", "mount": "ssh-prod", "role": "warpgate"},
 		},
-	})
+	}, false, false)
 	if err != nil {
 		t.Fatalf("buildSSHTargetOptions returned error: %v", err)
 	}
@@ -616,5 +616,82 @@ func TestRDPTargetOptionsKdcURLRoundTrip(t *testing.T) {
 	}
 	if got := d.Get("rdp_options.0.kdc_url"); got != "tcp://dc.example.com:88" {
 		t.Fatalf("expected kdc_url to round-trip, got %v", got)
+	}
+}
+
+// sshCryptoLevel's precedence, case by case: what each combination of
+// configuration and current level sends.
+func TestSSHCryptoLevel(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		level              string
+		insecure           bool
+		levelConfigured    bool
+		insecureConfigured bool
+		wantLevel          string
+		wantInsecure       bool
+	}{
+		{"configured level wins over the boolean", "PostQuantumOnly", true, true, true, "PostQuantumOnly", false},
+		{"configured AllowLegacy sets the boolean", "AllowLegacy", false, true, false, "AllowLegacy", true},
+		{"boolean true means AllowLegacy", "Modern", true, false, true, "AllowLegacy", true},
+		{"explicit false moves AllowLegacy to Modern", "AllowLegacy", false, false, true, "Modern", false},
+		{"explicit false keeps a post-quantum level", "PostQuantumOnly", false, false, true, "PostQuantumOnly", false},
+		{"nothing configured keeps the current level", "PostQuantumOnly", false, false, false, "PostQuantumOnly", false},
+		{"create with nothing configured leaves the level out", "", false, false, false, "", false},
+		{"create with the boolean only leaves the level out", "", true, false, true, "AllowLegacy", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			level, insecure := sshCryptoLevel(map[string]any{
+				"crypto_level":         tc.level,
+				"allow_insecure_algos": tc.insecure,
+			}, tc.levelConfigured, tc.insecureConfigured)
+			if level != tc.wantLevel || insecure != tc.wantInsecure {
+				t.Fatalf("got (%q, %v), want (%q, %v)", level, insecure, tc.wantLevel, tc.wantInsecure)
+			}
+		})
+	}
+}
+
+func TestTLSCryptoLevelRoundTrip(t *testing.T) {
+	tls, err := parseTLSConfig([]any{map[string]any{"mode": "Required", "verify": true, "crypto_level": "PostQuantumOnly"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if tls.CryptoLevel != "PostQuantumOnly" {
+		t.Fatalf("expected the configured crypto level, got %q", tls.CryptoLevel)
+	}
+
+	// An unknown level, on create, stays out of the request.
+	tls, err = parseTLSConfig([]any{map[string]any{"mode": "Required", "verify": true, "crypto_level": ""}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, err := json.Marshal(tls)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Contains(string(body), "crypto_level") {
+		t.Fatalf("expected no crypto_level in %s", body)
+	}
+}
+
+func TestCryptoLevelValidation(t *testing.T) {
+	sshSchema := resourceTarget().Schema["ssh_options"].Elem.(*schema.Resource).Schema["crypto_level"]
+	for _, valid := range sshCryptoLevels {
+		if _, errs := sshSchema.ValidateFunc(valid, "crypto_level"); len(errs) > 0 {
+			t.Fatalf("expected %q to be valid, got %v", valid, errs)
+		}
+	}
+
+	if _, errs := sshSchema.ValidateFunc("post_quantum_only", "crypto_level"); len(errs) == 0 {
+		t.Fatal("expected the config-file spelling to be rejected: the admin API uses PostQuantumOnly")
+	}
+
+	tlsSchema := resourceTarget().Schema["http_options"].Elem.(*schema.Resource).Schema["tls"].Elem.(*schema.Resource).Schema["crypto_level"]
+	if _, errs := tlsSchema.ValidateFunc("Modern", "crypto_level"); len(errs) == 0 {
+		t.Fatal("expected Modern to be rejected for TLS, which knows Normal and PostQuantumOnly")
 	}
 }

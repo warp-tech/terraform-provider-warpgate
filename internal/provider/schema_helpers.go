@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"sort"
+
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -52,8 +54,39 @@ func optionalFloat64Pointer(d *schema.ResourceData, key string) *float64 {
 	return &floatValue
 }
 
+// optionalStringSetPointer returns the configured set, sorted, or nil when the
+// attribute is not configured. An explicitly empty set gives an empty list.
+func optionalStringSetPointer(d *schema.ResourceData, key string) *[]string {
+	if !configuredValueExists(d, key) {
+		return nil
+	}
+
+	values := []string{}
+	for _, value := range d.Get(key).(*schema.Set).List() {
+		values = append(values, value.(string))
+	}
+	sort.Strings(values)
+
+	return &values
+}
+
+func stringsToAny(values []string) []any {
+	result := make([]any, len(values))
+	for i, value := range values {
+		result[i] = value
+	}
+
+	return result
+}
+
 func configuredValueExists(d *schema.ResourceData, key string) bool {
-	value, diags := d.GetRawConfigAt(cty.GetAttrPath(key))
+	return configuredValueAtPath(d, cty.GetAttrPath(key))
+}
+
+// configuredValueAtPath reports whether the configuration sets the value at
+// path, which may be nested in a block.
+func configuredValueAtPath(d *schema.ResourceData, path cty.Path) bool {
+	value, diags := d.GetRawConfigAt(path)
 	if diags.HasError() {
 		return false
 	}

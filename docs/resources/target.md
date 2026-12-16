@@ -379,6 +379,10 @@ Required:
 - `mode` (String) TLS mode (Disabled, Preferred, Required)
 - `verify` (Boolean) Verify TLS certificates
 
+Optional:
+
+- `crypto_level` (String) Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.
+
 
 
 <a id="nestedblock--kubernetes_options"></a>
@@ -403,6 +407,10 @@ Required:
 
 - `mode` (String) TLS mode (Disabled, Preferred, Required)
 - `verify` (Boolean) Verify TLS certificates
+
+Optional:
+
+- `crypto_level` (String) Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.
 
 
 <a id="nestedblock--kubernetes_options--certificate_auth"></a>
@@ -450,6 +458,10 @@ Required:
 - `mode` (String) TLS mode (Disabled, Preferred, Required)
 - `verify` (Boolean) Verify TLS certificates
 
+Optional:
+
+- `crypto_level` (String) Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.
+
 
 <a id="nestedblock--mysql_options--iam_role_auth"></a>
 ### Nested Schema for `mysql_options.iam_role_auth`
@@ -481,6 +493,10 @@ Required:
 
 - `mode` (String) TLS mode (Disabled, Preferred, Required)
 - `verify` (Boolean) Verify TLS certificates
+
+Optional:
+
+- `crypto_level` (String) Key exchanges Warpgate accepts with the target: `Normal`, or `PostQuantumOnly` for post-quantum hybrid ones only. Unset keeps the target's current level. Requires Warpgate 0.32 or later.
 
 
 <a id="nestedblock--postgres_options--iam_role_auth"></a>
@@ -519,8 +535,9 @@ Required:
 
 Optional:
 
-- `allow_insecure_algos` (Boolean) Allow insecure SSH algorithms
+- `allow_insecure_algos` (Boolean, Deprecated) Allow insecure SSH algorithms. `crypto_level` takes precedence when set.
 - `certificate_auth` (Block List, Max: 1) Authentication with a short-lived certificate signed by a secret backend's SSH secrets engine (see [below for nested schema](#nestedblock--ssh_options--certificate_auth))
+- `crypto_level` (String) Algorithms Warpgate offers the target: `AllowLegacy` adds SHA-1 key exchanges and MACs, CBC ciphers, 3DES, DSA and RSA-SHA1; `Modern` the current secure ones; `PostQuantumOnly` only post-quantum hybrid key exchanges. Unset keeps the target's current level, or follows `allow_insecure_algos` when that is set. Requires Warpgate 0.32 or later.
 - `iam_role_auth` (Block List, Max: 1) IAM Role authentication for SSH (see [below for nested schema](#nestedblock--ssh_options--iam_role_auth))
 - `jump_host` (String) ID of another target to use as an SSH jump host
 - `password_auth` (Block List, Max: 1) Password authentication for SSH (see [below for nested schema](#nestedblock--ssh_options--password_auth))
