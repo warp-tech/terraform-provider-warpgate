@@ -90,6 +90,7 @@ In addition to the arguments listed above, the following attributes are exported
 
 - `name` - The name of the target.
 - `description` - The description of the target.
+- `tags` - Key-value labels on the target, as a map of strings. An empty value is a bare tag.
 - `group_id` - The ID of the target group this target is assigned to.
 - `rate_limit_bytes_per_second` - Bandwidth limit in bytes per second.
 - `allow_roles` - The list of roles allowed to access this target.
@@ -181,6 +182,7 @@ Based on the target type, one of the following option blocks will be populated:
 - `rdp_options` (List of Object) RDP target options (see [below for nested schema](#nestedatt--rdp_options))
 - `require_approval` (Boolean) Whether new sessions are held until an administrator approves them
 - `ssh_options` (List of Object) SSH target options (see [below for nested schema](#nestedatt--ssh_options))
+- `tags` (Map of String) Key-value labels on the target
 - `ticket_max_duration_seconds` (Number) Maximum ticket duration in seconds for this target
 - `ticket_max_uses` (Number) Maximum number of uses allowed per ticket
 - `ticket_requests_disabled` (Boolean) Whether ticket requests are disabled for this target

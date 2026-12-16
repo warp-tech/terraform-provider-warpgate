@@ -15,6 +15,10 @@ Manages a role in Warpgate. Roles are the core components of Warpgate's access c
 resource "warpgate_role" "developers" {
   name        = "developers"
   description = "Role for development team members"
+  tags = {
+    team = "engineering"
+    ci   = "" # bare tag
+  }
 }
 
 resource "warpgate_role" "admins" {
@@ -29,6 +33,7 @@ The following arguments are supported:
 
 * `name` - (Required) The name of the role. Must be unique within the Warpgate instance.
 * `description` - (Optional) A human-readable description of the role and its purpose.
+* `tags` - (Optional) Key-value labels on the role, as a map of strings. Keys and values follow Kubernetes label rules: an optional DNS prefix and `/` before a name of at most 63 characters, values of at most 63 characters, at most 64 tags. An empty value (`""`) is a bare tag. Tags are informational and never affect access. Removing the argument removes every tag.
 * `is_default` - (Optional) Assign this role to every newly created user. Default: `false`.
 
 ## Attribute Reference
@@ -69,6 +74,7 @@ tofu import warpgate_role.developers 12345678-1234-1234-1234-123456789012
 
 - `description` (String) The description of the role
 - `is_default` (Boolean) Assign this role to every newly created user
+- `tags` (Map of String) Key-value labels on the role, validated like Kubernetes labels. An empty value is a bare tag. Tags are informational and never affect access
 
 ### Read-Only
 

@@ -58,6 +58,7 @@ In addition to the arguments listed above, the following attributes are exported
 
 - `username` - The username of the user.
 - `description` - The description of the user.
+- `tags` - Key-value labels on the user, as a map of strings. An empty value is a bare tag.
 - `rate_limit_bytes_per_second` - Bandwidth limit in bytes per second.
 - `credential_policy` - The credential policy for the user. This is a list with a single element.
   - `http` - List of credential types required for HTTP access.
@@ -112,6 +113,7 @@ locals {
 - `description` (String) The description of the user
 - `rate_limit_bytes_per_second` (Number) Bandwidth limit in bytes per second
 - `sso_credentials` (List of Object) The SSO credentials associated with the user (see [below for nested schema](#nestedatt--sso_credentials))
+- `tags` (Map of String) Key-value labels on the user
 
 <a id="nestedatt--credential_policy"></a>
 ### Nested Schema for `credential_policy`

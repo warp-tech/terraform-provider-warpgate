@@ -18,7 +18,10 @@ resource "warpgate_target" "web_server" {
   name                        = "web-server"
   description                 = "Production web server"
   rate_limit_bytes_per_second = 1048576
-  
+  tags = {
+    env = "prod"
+  }
+
   ssh_options {
     host     = "10.0.0.1"
     port     = 22
@@ -211,6 +214,7 @@ The following arguments are supported:
 
 * `name` - (Required) The name of the target. Must be unique within the Warpgate instance.
 * `description` - (Optional) A human-readable description of the target.
+* `tags` - (Optional) Key-value labels on the target, as a map of strings. Keys and values follow Kubernetes label rules: an optional DNS prefix and `/` before a name of at most 63 characters, values of at most 63 characters, at most 64 tags. An empty value (`""`) is a bare tag. Tags are informational and never affect access. Removing the argument removes every tag.
 * `group_id` - (Optional) The ID of the target group this target is assigned to.
 * `rate_limit_bytes_per_second` - (Optional) Bandwidth limit in bytes per second.
 * `ticket_max_duration_seconds` - (Optional) Maximum ticket duration in seconds for this target.
@@ -347,6 +351,7 @@ tofu import warpgate_target.web_server 12345678-1234-1234-1234-123456789012
 - `rdp_options` (Block List, Max: 1) RDP target options (see [below for nested schema](#nestedblock--rdp_options))
 - `require_approval` (Boolean) Hold new sessions to this target until an administrator approves them
 - `ssh_options` (Block List, Max: 1) SSH target options (see [below for nested schema](#nestedblock--ssh_options))
+- `tags` (Map of String) Key-value labels on the target, validated like Kubernetes labels. An empty value is a bare tag. Tags are informational and never affect access
 - `ticket_max_duration_seconds` (Number) Maximum ticket duration in seconds for this target
 - `ticket_max_uses` (Number) Maximum number of uses allowed per ticket
 - `ticket_requests_disabled` (Boolean) Whether ticket requests are disabled for this target
