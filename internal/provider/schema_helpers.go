@@ -5,7 +5,38 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-const rateLimitBytesPerSecondKey = "rate_limit_bytes_per_second"
+const (
+	rateLimitBytesPerSecondKey = "rate_limit_bytes_per_second"
+	tagsKey                    = "tags"
+)
+
+func tagsSchema(object string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeMap,
+		Optional:    true,
+		Elem:        &schema.Schema{Type: schema.TypeString},
+		Description: "Key-value labels on the " + object + ", validated like Kubernetes labels. An empty value is a bare tag. Tags are informational and never affect access",
+	}
+}
+
+func tagsDataSourceSchema(object string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeMap,
+		Computed:    true,
+		Elem:        &schema.Schema{Type: schema.TypeString},
+		Description: "Key-value labels on the " + object,
+	}
+}
+
+// expandTags always returns a non-nil map: Warpgate keeps the stored tags when
+// the field is omitted, so removing every tag has to be sent as an empty object.
+func expandTags(d *schema.ResourceData) map[string]string {
+	tags := map[string]string{}
+	for k, v := range d.Get(tagsKey).(map[string]any) {
+		tags[k] = v.(string)
+	}
+	return tags
+}
 
 func optionalIntPointer(d *schema.ResourceData, key string) *int {
 	if !configuredValueExists(d, key) {

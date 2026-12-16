@@ -35,6 +35,7 @@ func dataSourceUser() *schema.Resource {
 				Computed:    true,
 				Description: "The description of the user",
 			},
+			tagsKey: tagsDataSourceSchema("user"),
 			rateLimitBytesPerSecondKey: {
 				Type:        schema.TypeInt,
 				Computed:    true,
@@ -186,6 +187,10 @@ func dataSourceUserRead(ctx context.Context, d *schema.ResourceData, meta any) d
 
 	if err := d.Set("description", user.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(tagsKey, user.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
 	}
 
 	if err := setOptionalInt(d, rateLimitBytesPerSecondKey, user.RateLimitBytesPerSecond); err != nil {

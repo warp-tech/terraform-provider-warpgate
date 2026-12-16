@@ -35,6 +35,7 @@ func dataSourceTarget() *schema.Resource {
 				Computed:    true,
 				Description: "The description of the target",
 			},
+			tagsKey: tagsDataSourceSchema("target"),
 			"group_id": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -577,6 +578,10 @@ func dataSourceTargetRead(ctx context.Context, d *schema.ResourceData, meta any)
 
 	if err := d.Set("description", target.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(tagsKey, target.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
 	}
 
 	if err := d.Set("group_id", target.GroupId); err != nil {

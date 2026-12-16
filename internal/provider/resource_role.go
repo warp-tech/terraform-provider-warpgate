@@ -33,6 +33,7 @@ func resourceRole() *schema.Resource {
 				Optional:    true,
 				Description: "The description of the role",
 			},
+			tagsKey: tagsSchema("role"),
 			"is_default": {
 				Type:        schema.TypeBool,
 				Optional:    true,
@@ -58,6 +59,7 @@ func resourceRoleCreate(ctx context.Context, d *schema.ResourceData, meta any) d
 		Name:        name,
 		Description: description,
 		IsDefault:   d.Get("is_default").(bool),
+		Tags:        expandTags(d),
 	}
 
 	role, err := c.CreateRole(ctx, req)
@@ -103,6 +105,10 @@ func resourceRoleRead(ctx context.Context, d *schema.ResourceData, meta any) dia
 		return diag.FromErr(fmt.Errorf("failed to set is_default: %w", err))
 	}
 
+	if err := d.Set(tagsKey, role.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
+	}
+
 	return diags
 }
 
@@ -120,6 +126,7 @@ func resourceRoleUpdate(ctx context.Context, d *schema.ResourceData, meta any) d
 		Name:        name,
 		Description: description,
 		IsDefault:   d.Get("is_default").(bool),
+		Tags:        expandTags(d),
 	}
 
 	_, err := c.UpdateRole(ctx, id, req)
