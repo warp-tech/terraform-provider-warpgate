@@ -45,12 +45,14 @@ type User struct {
 	CredentialPolicy        *UserRequireCredentialsPolicy `json:"credential_policy,omitempty"`
 	RateLimitBytesPerSecond *int                          `json:"rate_limit_bytes_per_second,omitempty"`
 	AllowedIPRanges         *[]string                     `json:"allowed_ip_ranges,omitempty"`
+	Tags                    map[string]string             `json:"tags,omitempty"`
 }
 
 // UserCreateRequest is the request payload for creating a user
 type UserCreateRequest struct {
-	Username    string `json:"username"`
-	Description string `json:"description,omitempty"`
+	Username    string            `json:"username"`
+	Description string            `json:"description,omitempty"`
+	Tags        map[string]string `json:"tags"`
 }
 
 // UserUpdateRequest is the request payload for updating a user
@@ -60,6 +62,8 @@ type UserUpdateRequest struct {
 	CredentialPolicy        *UserRequireCredentialsPolicy `json:"credential_policy,omitempty"`
 	RateLimitBytesPerSecond *int                          `json:"rate_limit_bytes_per_second,omitempty"`
 	AllowedIPRanges         *[]string                     `json:"allowed_ip_ranges,omitempty"`
+	// Sent even when empty: an omitted value leaves the stored tags unchanged.
+	Tags map[string]string `json:"tags"`
 }
 
 // GetUsers retrieves all users from the Warpgate API, optionally filtered by

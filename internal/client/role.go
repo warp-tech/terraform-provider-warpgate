@@ -10,10 +10,11 @@ import (
 
 // Role represents a Warpgate role
 type Role struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	IsDefault   bool   `json:"is_default"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Description string            `json:"description,omitempty"`
+	IsDefault   bool              `json:"is_default"`
+	Tags        map[string]string `json:"tags,omitempty"`
 }
 
 // RoleCreateRequest is the request payload for creating a role
@@ -21,6 +22,8 @@ type RoleCreateRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	IsDefault   bool   `json:"is_default"`
+	// Sent even when empty: an omitted value leaves the stored tags unchanged.
+	Tags map[string]string `json:"tags"`
 }
 
 // GetRoles retrieves all roles from the Warpgate API, optionally filtered by

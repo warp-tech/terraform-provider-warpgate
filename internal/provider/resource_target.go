@@ -62,6 +62,7 @@ func resourceTarget() *schema.Resource {
 				Optional:    true,
 				Description: "The description of the target",
 			},
+			tagsKey: tagsSchema("target"),
 			"allow_roles": {
 				Type:        schema.TypeList,
 				Computed:    true,
@@ -694,6 +695,10 @@ func resourceTargetRead(ctx context.Context, d *schema.ResourceData, meta any) d
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
 	}
 
+	if err := d.Set(tagsKey, target.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
+	}
+
 	if err := d.Set("group_id", target.GroupId); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set group_id: %w", err))
 	}
@@ -791,6 +796,7 @@ func buildTargetDataRequest(d *schema.ResourceData) (*client.TargetDataRequest, 
 		TicketRequireApproval:    d.Get("ticket_require_approval").(bool),
 		TicketMaxUses:            optionalIntPointer(d, "ticket_max_uses"),
 		RequireApproval:          d.Get("require_approval").(bool),
+		Tags:                     expandTags(d),
 	}, nil
 }
 

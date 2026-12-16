@@ -33,6 +33,7 @@ func resourceUser() *schema.Resource {
 				Optional:    true,
 				Description: "The description of the user",
 			},
+			tagsKey: tagsSchema("user"),
 			rateLimitBytesPerSecondKey: {
 				Type:         schema.TypeInt,
 				Optional:     true,
@@ -66,6 +67,7 @@ func resourceUserCreate(ctx context.Context, d *schema.ResourceData, meta any) d
 	req := &client.UserCreateRequest{
 		Username:    username,
 		Description: description,
+		Tags:        expandTags(d),
 	}
 
 	user, err := c.CreateUser(ctx, req)
@@ -113,6 +115,10 @@ func resourceUserRead(ctx context.Context, d *schema.ResourceData, meta any) dia
 
 	if err := d.Set("description", user.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(tagsKey, user.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
 	}
 
 	if err := setOptionalInt(d, rateLimitBytesPerSecondKey, user.RateLimitBytesPerSecond); err != nil {
@@ -189,6 +195,7 @@ func buildUserUpdateRequest(d *schema.ResourceData) *client.UserUpdateRequest {
 		Description:             d.Get("description").(string),
 		RateLimitBytesPerSecond: optionalIntPointer(d, rateLimitBytesPerSecondKey),
 		AllowedIPRanges:         expandAllowedIPRanges(d),
+		Tags:                    expandTags(d),
 	}
 
 	if v, ok := d.GetOk("credential_policy"); ok {

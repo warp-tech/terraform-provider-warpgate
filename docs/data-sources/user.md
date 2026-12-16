@@ -58,12 +58,16 @@ In addition to the arguments listed above, the following attributes are exported
 
 - `username` - The username of the user.
 - `description` - The description of the user.
+- `tags` - Key-value labels on the user, as a map of strings. An empty value is a bare tag.
 - `rate_limit_bytes_per_second` - Bandwidth limit in bytes per second.
 - `credential_policy` - The credential policy for the user. This is a list with a single element.
   - `http` - List of credential types required for HTTP access.
   - `ssh` - List of credential types required for SSH access.
   - `mysql` - List of credential types required for MySQL access.
   - `postgres` - List of credential types required for PostgreSQL access.
+  - `kubernetes` - List of credential types required for Kubernetes access.
+  - `vnc` - List of credential types required for VNC access.
+  - `rdp` - List of credential types required for RDP access.
 - `sso_credentials` - List of SSO credentials associated with the user.
   - `id` - The ID of the SSO credential.
   - `sso_provider` - The SSO provider name (e.g., 'google', 'github', 'okta').
@@ -112,6 +116,7 @@ locals {
 - `description` (String) The description of the user
 - `rate_limit_bytes_per_second` (Number) Bandwidth limit in bytes per second
 - `sso_credentials` (List of Object) The SSO credentials associated with the user (see [below for nested schema](#nestedatt--sso_credentials))
+- `tags` (Map of String) Key-value labels on the user
 
 <a id="nestedatt--credential_policy"></a>
 ### Nested Schema for `credential_policy`
@@ -119,9 +124,12 @@ locals {
 Read-Only:
 
 - `http` (List of String)
+- `kubernetes` (List of String)
 - `mysql` (List of String)
 - `postgres` (List of String)
+- `rdp` (List of String)
 - `ssh` (List of String)
+- `vnc` (List of String)
 
 
 <a id="nestedatt--sso_credentials"></a>

@@ -16,6 +16,9 @@ resource "warpgate_user" "eugene" {
   username                    = "eugene"
   description                 = "Eugene - Development Lead"
   rate_limit_bytes_per_second = 1048576
+  tags = {
+    team = "platform"
+  }
 
   credential_policy {
     ssh      = ["Password", "PublicKey"]
@@ -69,6 +72,7 @@ The following arguments are supported:
 
 * `username` - (Required) The username of the user. Must be unique within the Warpgate instance.
 * `description` - (Optional) A human-readable description of the user.
+* `tags` - (Optional) Key-value labels on the user, as a map of strings. Keys and values follow Kubernetes label rules: an optional DNS prefix and `/` before a name of at most 63 characters, values of at most 63 characters, at most 64 tags. An empty value (`""`) is a bare tag. Tags are informational and never affect access. Removing the argument removes every tag.
 * `rate_limit_bytes_per_second` - (Optional) Bandwidth limit in bytes per second.
 * `credential_policy` - (Optional) A block that defines the credential policies for this user. This block can be defined at most once.
 * `allowed_ip_ranges` - (Optional) List of allowed IP ranges in CIDR notation (e.g. `10.0.0.0/8`, `192.168.1.0/24`, or a single IP like `1.2.3.4/32`). If set, only connections from these IP ranges will be allowed for this user. Leave empty to allow all IPs.
@@ -153,6 +157,7 @@ tofu import warpgate_user.eugene 12345678-1234-1234-1234-123456789012
 - `credential_policy` (Block List, Max: 1) The credential policy for the user (see [below for nested schema](#nestedblock--credential_policy))
 - `description` (String) The description of the user
 - `rate_limit_bytes_per_second` (Number) Bandwidth limit in bytes per second
+- `tags` (Map of String) Key-value labels on the user, validated like Kubernetes labels. An empty value is a bare tag. Tags are informational and never affect access
 
 ### Read-Only
 

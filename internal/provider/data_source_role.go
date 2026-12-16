@@ -35,6 +35,7 @@ func dataSourceRole() *schema.Resource {
 				Computed:    true,
 				Description: "The description of the role",
 			},
+			tagsKey: tagsDataSourceSchema("role"),
 			"is_default": {
 				Type:        schema.TypeBool,
 				Computed:    true,
@@ -99,6 +100,10 @@ func dataSourceRoleRead(ctx context.Context, d *schema.ResourceData, meta any) d
 
 	if err := d.Set("description", role.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(tagsKey, role.Tags); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set tags: %w", err))
 	}
 
 	if err := d.Set("is_default", role.IsDefault); err != nil {
