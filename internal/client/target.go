@@ -41,7 +41,8 @@ type Target struct {
 	TicketMaxUses            *int          `json:"ticket_max_uses,omitempty"`
 	// Every write must state the approval gates: Warpgate refuses a target
 	// that leaves one out rather than quietly turning it off.
-	RequireApproval bool `json:"require_approval"`
+	RequireApproval bool              `json:"require_approval"`
+	Tags            map[string]string `json:"tags,omitempty"`
 }
 
 // TargetOptions is a wrapper for the different target option types
@@ -224,6 +225,8 @@ type TargetDataRequest struct {
 	// Every write must state the approval gates: Warpgate refuses a target
 	// that leaves one out rather than quietly turning it off.
 	RequireApproval bool `json:"require_approval"`
+	// Sent even when empty: an omitted value leaves the stored tags unchanged.
+	Tags map[string]string `json:"tags"`
 }
 
 // GetTargets retrieves all targets from the Warpgate API, optionally filtered by
