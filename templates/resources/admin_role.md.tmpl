@@ -63,6 +63,7 @@ The following arguments are supported:
 * `config_edit` - (Optional) Allow editing the global parameters. Default: `false`.
 * `admin_roles_manage` - (Optional) Allow managing admin roles and their assignments. Default: `false`.
 * `ticket_requests_manage` - (Optional) Allow approving and denying ticket requests. Default: `false`.
+* `gitops_manage` - (Optional) Allow changing the GitOps settings and triggering syncs. Left out, Warpgate keeps the current value: upgrading to 0.32 grants it to every role with `config_edit`. Requires Warpgate 0.32.0 or newer.
 
 ## Attribute Reference
 

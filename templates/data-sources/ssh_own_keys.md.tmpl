@@ -37,5 +37,6 @@ The following attributes are exported:
   - `public_key` - The public key string.
   - `public_key_base64` - The public key in base64 format.
   - `is_default` - Whether this key is marked as default.
+  - `managed_by` - Provider that owns the key: `GitOps` for one a GitOps sync created, empty for one created by hand.
 
 {{ .SchemaMarkdown | trimspace }}

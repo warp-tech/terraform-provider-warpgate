@@ -306,6 +306,7 @@ In addition to all arguments above, the following attributes are exported:
 
 * `id` - The ID of the target.
 * `allow_roles` - The list of roles allowed to access this target (computed from role assignments).
+* `managed_by` - Provider that owns the target: `GitOps` for one a GitOps sync created, empty for one created by hand. Warpgate refuses changes to an owned target until an admin releases it, so do not manage it with Terraform as well. Empty before Warpgate 0.31.
 
 ## Import
 

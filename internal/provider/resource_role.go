@@ -22,6 +22,7 @@ func resourceRole() *schema.Resource {
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 		Schema: map[string]*schema.Schema{
+			managedByKey: managedBySchema(),
 			"name": {
 				Type:         schema.TypeString,
 				Required:     true,
@@ -67,6 +68,10 @@ func resourceRoleCreate(ctx context.Context, d *schema.ResourceData, meta any) d
 
 	d.SetId(role.ID)
 
+	if err := d.Set(managedByKey, client.ProviderLabel(role.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
+	}
+
 	return diags
 }
 
@@ -97,6 +102,10 @@ func resourceRoleRead(ctx context.Context, d *schema.ResourceData, meta any) dia
 
 	if err := d.Set("description", role.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(managedByKey, client.ProviderLabel(role.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
 	}
 
 	if err := d.Set("is_default", role.IsDefault); err != nil {

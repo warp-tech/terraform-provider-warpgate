@@ -15,6 +15,7 @@ func dataSourceTarget() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: dataSourceTargetRead,
 		Schema: map[string]*schema.Schema{
+			managedByKey: managedBySchema(),
 			"id": {
 				Type:          schema.TypeString,
 				Optional:      true,
@@ -577,6 +578,10 @@ func dataSourceTargetRead(ctx context.Context, d *schema.ResourceData, meta any)
 
 	if err := d.Set("description", target.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(managedByKey, client.ProviderLabel(target.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
 	}
 
 	if err := d.Set("group_id", target.GroupId); err != nil {

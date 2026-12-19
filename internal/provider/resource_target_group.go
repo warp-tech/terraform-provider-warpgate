@@ -19,6 +19,7 @@ func resourceTargetGroup() *schema.Resource {
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 		Schema: map[string]*schema.Schema{
+			managedByKey: managedBySchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -60,6 +61,10 @@ func resourceTargetGroupCreate(ctx context.Context, d *schema.ResourceData, meta
 
 	d.SetId(targetGroup.ID)
 
+	if err := d.Set(managedByKey, client.ProviderLabel(targetGroup.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
+	}
+
 	return diags
 }
 
@@ -90,6 +95,10 @@ func resourceTargetGroupRead(ctx context.Context, d *schema.ResourceData, meta a
 
 	if err := d.Set("description", targetGroup.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(managedByKey, client.ProviderLabel(targetGroup.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
 	}
 
 	if err := d.Set("color", targetGroup.Color); err != nil {

@@ -36,6 +36,7 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - The ID of the role.
+* `managed_by` - Provider that owns the role: `GitOps` for one a GitOps sync created, empty for one created by hand. Warpgate refuses changes to an owned role until an admin releases it, so do not manage it with Terraform as well. Empty before Warpgate 0.31.
 
 ## Import
 
@@ -73,3 +74,4 @@ tofu import warpgate_role.developers 12345678-1234-1234-1234-123456789012
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+- `managed_by` (String) Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).

@@ -63,6 +63,7 @@ The following arguments are supported:
 * `config_edit` - (Optional) Allow editing the global parameters. Default: `false`.
 * `admin_roles_manage` - (Optional) Allow managing admin roles and their assignments. Default: `false`.
 * `ticket_requests_manage` - (Optional) Allow approving and denying ticket requests. Default: `false`.
+* `gitops_manage` - (Optional) Allow changing the GitOps settings and triggering syncs. Left out, Warpgate keeps the current value: upgrading to 0.32 grants it to every role with `config_edit`. Requires Warpgate 0.32.0 or newer.
 
 ## Attribute Reference
 
@@ -110,6 +111,7 @@ The built-in `warpgate:admin` role can be imported, but Warpgate refuses to dele
 - `approve_sessions` (Boolean) Allow approving sessions that wait for an administrator
 - `config_edit` (Boolean) Allow editing the global parameters
 - `description` (String) The description of the admin role
+- `gitops_manage` (Boolean) Allow managing GitOps settings and syncs (Warpgate 0.32+)
 - `recordings_view` (Boolean) Allow viewing session recordings
 - `sessions_terminate` (Boolean) Allow terminating sessions
 - `sessions_view` (Boolean) Allow viewing sessions

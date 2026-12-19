@@ -108,6 +108,28 @@ resource "warpgate_parameters" "main" {
 }
 ```
 
+### GitOps
+
+Warpgate 0.31 and later can sync targets, target groups, roles and SSH client keys from resource files in a Git repository or a directory. Objects a sync creates are read-only in the admin API, so manage each object either with GitOps or with this provider, not both: their `managed_by` attribute names the owner.
+
+```hcl
+resource "warpgate_parameters" "main" {
+  allow_own_credential_management = true
+
+  gitops_source {
+    git {
+      url       = "https://github.com/example/infra.git"
+      reference = "main"
+      path      = "warpgate"
+      password  = var.gitops_token # or a secret:// reference
+    }
+  }
+  gitops_sync_interval_seconds = 300
+  gitops_webhook_secret        = var.gitops_webhook_secret
+  gitops_prune                 = true
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -187,12 +209,29 @@ The following arguments are supported:
       * `client_id` - (Required) Application (client) ID.
       * `client_secret` - (Optional) Client secret. The API never returns it, so it is carried over from configuration on read; omit to keep the secret already stored in Warpgate.
     * `developer_tools` - Authenticate with the Azure CLI or azd login of the user Warpgate runs as.
+* `gitops_source` - (Optional) Where the GitOps provider reads resource files from. Exactly one of the `directory` or `git` blocks.
+  * `directory` - A directory on the Warpgate node, such as a mounted ConfigMap or git-sync volume. In a cluster every node must see the same files.
+    * `path` - (Required) Directory holding the resource files.
+  * `git` - A Git repository Warpgate clones over HTTPS.
+    * `url` - (Required) Repository URL, `https://` without credentials.
+    * `reference` - (Required) Branch, tag, full ref name or commit.
+    * `username` - (Optional) Username sent with the password. Without it, the password is sent as user `git`.
+    * `password` - (Optional, Sensitive) Password or access token, inline or a `secret://` reference. Warpgate never returns an inline value, so it is carried over from configuration on read. Removing it keeps the stored one while `url` stays the same.
+    * `path` - (Optional) Directory inside the repository that holds the files, relative. Empty means the root.
+* `gitops_sync_interval_seconds` - (Optional) Seconds between syncs, checked every 15 seconds. Unset syncs at startup and on request only.
+* `gitops_sync_on_startup` - (Optional) Sync when Warpgate starts.
+* `gitops_webhook_secret` - (Optional, Sensitive) Secret, 16 to 255 characters, that authenticates pushes to `/@warpgate/api/gitops/webhook`, sent as `X-Hub-Signature-256` (GitHub) or `X-Gitlab-Token` (GitLab). Warpgate never returns it, so it is carried over from configuration on read. Unset turns the webhook off.
+* `gitops_prune` - (Optional) Delete objects the GitOps provider created once they are removed from the resource files.
+
+`gitops_source`, `gitops_sync_interval_seconds` and `gitops_webhook_secret` are only followed once set in the configuration: left out, the value in Warpgate is kept, and removing one that was set here clears it in Warpgate (removing `gitops_source` turns GitOps off).
 
 ~> **Note** `recordings_enable` and `recordings_storage` require Warpgate 0.27 or newer, where recording storage moved out of `warpgate.yaml` into the database. `scratch_path` requires 0.30.0; the `azure` block and `serve_through_warpgate` 0.31.0.
 
 ~> **Note** `open_targets_in_new_tab` requires Warpgate 0.28 or newer.
 
 ~> **Note** `mfa_enforcement`, `mfa_policy_exempt_sso_users`, `default_credential_policy`, `record_desktop_keyboard_input`, `admin_approval_timeout_seconds` and `admin_approval_grace_period_seconds` require Warpgate 0.29.0 or newer.
+
+~> **Note** The `gitops_*` arguments require Warpgate 0.31.0 or newer.
 
 ## Attribute Reference
 
@@ -202,7 +241,7 @@ In addition to all arguments above, the following attributes are exported:
 
 ## Import
 
-Parameters can be imported with a dummy ID (e.g. `parameters`).
+Parameters can be imported with a dummy ID (e.g. `parameters`). An import does not read `gitops_source`, `gitops_sync_interval_seconds` or `gitops_webhook_secret`: the next apply writes the configured ones.
 
 ### Declarative Import Block (Terraform 1.5+ / OpenTofu 1.6+)
 
@@ -238,6 +277,11 @@ tofu import warpgate_parameters.global_settings parameters
 - `analytics_normal` (Boolean) Enable the normal analytics payload level.
 - `banner` (String) Banner shown to clients before authentication.
 - `default_credential_policy` (Block List, Max: 1) Credential policy applied to users that have none of their own. (see [below for nested schema](#nestedblock--default_credential_policy))
+- `gitops_prune` (Boolean) Delete objects the GitOps provider created once they are removed from the resource files.
+- `gitops_source` (Block List, Max: 1) Where the GitOps provider reads resource files from. Leaving it out of the configuration leaves the value in Warpgate alone; removing it once set here clears it. (see [below for nested schema](#nestedblock--gitops_source))
+- `gitops_sync_interval_seconds` (Number) Seconds between syncs, checked every 15 seconds. Unset syncs at startup and on request only. Leaving it out of the configuration leaves the value in Warpgate alone; removing it once set here clears it.
+- `gitops_sync_on_startup` (Boolean) Sync when Warpgate starts.
+- `gitops_webhook_secret` (String, Sensitive) Secret that authenticates pushes to `/@warpgate/api/gitops/webhook`, sent as `X-Hub-Signature-256` or `X-Gitlab-Token`. Write-only: carried over from configuration on read. Unset turns the webhook off. Leaving it out of the configuration leaves the value in Warpgate alone; removing it once set here clears it.
 - `login_protection_enabled` (Boolean) Enable login protection.
 - `login_protection_retention_seconds` (Number) How long login protection records are retained, in seconds.
 - `lp_ip_base_block_duration_seconds` (Number) Base IP block duration in seconds.
@@ -294,6 +338,38 @@ Optional:
 - `rdp` (List of String)
 - `ssh` (List of String)
 - `vnc` (List of String)
+
+
+<a id="nestedblock--gitops_source"></a>
+### Nested Schema for `gitops_source`
+
+Optional:
+
+- `directory` (Block List, Max: 1) A directory on the Warpgate node, such as a mounted ConfigMap or git-sync volume. In a cluster every node must see the same files. (see [below for nested schema](#nestedblock--gitops_source--directory))
+- `git` (Block List, Max: 1) A Git repository Warpgate clones over HTTPS (see [below for nested schema](#nestedblock--gitops_source--git))
+
+<a id="nestedblock--gitops_source--directory"></a>
+### Nested Schema for `gitops_source.directory`
+
+Required:
+
+- `path` (String) Directory holding the resource files
+
+
+<a id="nestedblock--gitops_source--git"></a>
+### Nested Schema for `gitops_source.git`
+
+Required:
+
+- `reference` (String) Branch, tag, full ref name or commit
+- `url` (String) Repository URL, `https://` without credentials
+
+Optional:
+
+- `password` (String, Sensitive) Password or access token, inline or a `secret://` reference. Warpgate never returns an inline value, so it is carried over from configuration on read. Removing it keeps the stored one while `url` stays the same.
+- `path` (String) Directory inside the repository that holds the files. Empty means the root.
+- `username` (String) Username sent with the password. Without it, the password is sent as user `git`.
+
 
 
 <a id="nestedblock--password_policy"></a>

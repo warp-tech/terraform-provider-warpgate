@@ -54,6 +54,25 @@ type ParameterValues struct {
 	AdminApprovalGracePeriodSeconds  int64                        `json:"admin_approval_grace_period_seconds,omitempty"`
 	RecordingsEnable                 bool                         `json:"recordings_enable"`
 	RecordingsStorage                RecordingsStorageConfig      `json:"recordings_storage"`
+
+	GitopsSource              *GitopsSource `json:"gitops_source"`
+	GitopsSyncIntervalSeconds *int64        `json:"gitops_sync_interval_seconds"`
+	GitopsSyncOnStartup       bool          `json:"gitops_sync_on_startup"`
+	GitopsWebhookSecretSet    bool          `json:"gitops_webhook_secret_set"`
+	GitopsGitPasswordSet      bool          `json:"gitops_git_password_set"`
+	GitopsPrune               bool          `json:"gitops_prune"`
+}
+
+// GitopsSource is a union discriminated on "kind": Directory carries Path,
+// Git the rest, with Path as the directory inside the repository. The API
+// returns an inline Git password blank and a secret:// reference as is.
+type GitopsSource struct {
+	Kind      string `json:"kind"`
+	Path      string `json:"path,omitempty"`
+	URL       string `json:"url,omitempty"`
+	Reference string `json:"reference,omitempty"`
+	Username  string `json:"username,omitempty"`
+	Password  string `json:"password,omitempty"`
 }
 
 // RecordingsStorageConfig is a union discriminated on "kind": Disk carries
@@ -153,6 +172,13 @@ type ParametersUpdateRequest struct {
 	AdminApprovalGracePeriodSeconds  *int64                        `json:"admin_approval_grace_period_seconds,omitempty"`
 	RecordingsEnable                 *bool                         `json:"recordings_enable,omitempty"`
 	RecordingsStorage                *RecordingsStorageConfig      `json:"recordings_storage,omitempty"`
+
+	// Left out keeps the stored value; null clears it
+	GitopsSource              Nullable[GitopsSource] `json:"gitops_source,omitzero"`
+	GitopsSyncIntervalSeconds Nullable[int64]        `json:"gitops_sync_interval_seconds,omitzero"`
+	GitopsSyncOnStartup       *bool                  `json:"gitops_sync_on_startup,omitempty"`
+	GitopsWebhookSecret       Nullable[string]       `json:"gitops_webhook_secret,omitzero"`
+	GitopsPrune               *bool                  `json:"gitops_prune,omitempty"`
 }
 
 // GetParameters retrieves the global parameters from Warpgate

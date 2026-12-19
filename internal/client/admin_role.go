@@ -40,6 +40,11 @@ type AdminRolePermissions struct {
 	TicketRequestsManage bool `json:"ticket_requests_manage"`
 }
 
+// AdminRoleOptionalPermissions came with Warpgate 0.32, which keeps any of them a request leaves out
+type AdminRoleOptionalPermissions struct {
+	GitopsManage *bool `json:"gitops_manage,omitempty"`
+}
+
 // AdminRole represents a Warpgate admin role: a named set of admin permissions
 // that can be assigned to users. It is distinct from Role, which grants access
 // to targets.
@@ -48,6 +53,7 @@ type AdminRole struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	AdminRolePermissions
+	AdminRoleOptionalPermissions
 }
 
 // AdminRoleRequest is the request payload for creating or updating an admin role
@@ -55,6 +61,7 @@ type AdminRoleRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	AdminRolePermissions
+	AdminRoleOptionalPermissions
 }
 
 // GetAdminRoles retrieves all admin roles from the Warpgate API, optionally

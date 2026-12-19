@@ -22,6 +22,7 @@ func dataSourceSSHOwnKeys() *schema.Resource {
 				Description: "List of SSH keys",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
+						managedByKey: managedBySchema(),
 						"id": {
 							Type:        schema.TypeString,
 							Computed:    true,
@@ -75,6 +76,7 @@ func flattenSSHOwnKeys(keys []client.SSHClientKey) []any {
 			"public_key":        key.PublicKey,
 			"public_key_base64": key.PublicKeyBase64(),
 			"is_default":        key.IsDefault,
+			managedByKey:        client.ProviderLabel(key.Provider),
 		}
 	}
 	return result
