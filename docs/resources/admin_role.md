@@ -63,6 +63,11 @@ The following arguments are supported:
 * `config_edit` - (Optional) Allow editing the global parameters. Default: `false`.
 * `admin_roles_manage` - (Optional) Allow managing admin roles and their assignments. Default: `false`.
 * `ticket_requests_manage` - (Optional) Allow approving and denying ticket requests. Default: `false`.
+* `ssh_keys_create` - (Optional) Allow creating SSH client keys (`warpgate_ssh_key`). Warpgate 0.32 and later.
+* `ssh_keys_edit` - (Optional) Allow editing SSH client keys. Warpgate 0.32 and later.
+* `ssh_keys_delete` - (Optional) Allow deleting SSH client keys. Warpgate 0.32 and later.
+
+The three `ssh_keys_*` permissions are left as they are in Warpgate when not set: Warpgate 0.32 grants them to every role that had `config_edit` when it upgraded, and leaving them out of a configuration does not revoke them. Set them to `false` to revoke them.
 
 ## Attribute Reference
 
@@ -113,6 +118,9 @@ The built-in `warpgate:admin` role can be imported, but Warpgate refuses to dele
 - `recordings_view` (Boolean) Allow viewing session recordings
 - `sessions_terminate` (Boolean) Allow terminating sessions
 - `sessions_view` (Boolean) Allow viewing sessions
+- `ssh_keys_create` (Boolean) Allow creating SSH client keys (Warpgate 0.32+). Left out, Warpgate keeps the current value
+- `ssh_keys_delete` (Boolean) Allow deleting SSH client keys (Warpgate 0.32+). Left out, Warpgate keeps the current value
+- `ssh_keys_edit` (Boolean) Allow editing SSH client keys (Warpgate 0.32+). Left out, Warpgate keeps the current value
 - `targets_create` (Boolean) Allow creating targets
 - `targets_delete` (Boolean) Allow deleting targets
 - `targets_edit` (Boolean) Allow editing targets

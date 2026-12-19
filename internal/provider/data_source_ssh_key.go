@@ -50,6 +50,11 @@ func dataSourceSSHKey() *schema.Resource {
 				Computed:    true,
 				Description: "Whether this key is set as default",
 			},
+			"secret_backend": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Name of the secret backend holding the private key, when the key is a secret reference",
+			},
 		},
 	}
 }
@@ -112,6 +117,9 @@ func dataSourceSSHKeyRead(ctx context.Context, d *schema.ResourceData, meta any)
 	}
 	if err := d.Set("is_default", key.IsDefault); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set is_default: %w", err))
+	}
+	if err := d.Set("secret_backend", key.SecretBackend); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set secret_backend: %w", err))
 	}
 
 	return diags

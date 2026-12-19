@@ -23,6 +23,9 @@ Versions come from the admin API schema published with each Warpgate release tag
 `warpgate_secret_backend` and the `certificate_auth` block of SSH targets need Warpgate 0.30 or
 later; the rest of the provider keeps working with 0.29.
 
+The `MlDsa44Ed25519` kind of `warpgate_ssh_key` and the `ssh_keys_*` permissions of admin roles
+need Warpgate 0.32 or later.
+
 ## Building the Provider
 
 1. Clone the repository:

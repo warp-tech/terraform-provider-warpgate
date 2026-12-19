@@ -63,6 +63,9 @@ The following attributes are exported:
 - `recordings_view` (Boolean) Allow viewing session recordings
 - `sessions_terminate` (Boolean) Allow terminating sessions
 - `sessions_view` (Boolean) Allow viewing sessions
+- `ssh_keys_create` (Boolean) Allow creating SSH client keys (Warpgate 0.32+)
+- `ssh_keys_delete` (Boolean) Allow deleting SSH client keys (Warpgate 0.32+)
+- `ssh_keys_edit` (Boolean) Allow editing SSH client keys (Warpgate 0.32+)
 - `targets_create` (Boolean) Allow creating targets
 - `targets_delete` (Boolean) Allow deleting targets
 - `targets_edit` (Boolean) Allow editing targets

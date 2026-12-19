@@ -15,6 +15,8 @@ type SSHClientKey struct {
 	Kind      string `json:"kind"`
 	PublicKey string `json:"public_key"`
 	IsDefault bool   `json:"is_default"`
+	// Set when the private key is a secret reference
+	SecretBackend string `json:"secret_backend,omitempty"`
 }
 
 // PublicKeyBase64 is the key body without the algorithm prefix, i.e. the second
@@ -34,6 +36,14 @@ type SSHOwnKey = SSHClientKey
 type ImportSSHClientKeyRequest struct {
 	Label     string `json:"label"`
 	SecretKey string `json:"secret_key"`
+	IsDefault bool   `json:"is_default"`
+}
+
+// ImportSSHClientKeyReferenceRequest is the payload for adding an SSH client
+// key whose private key Warpgate reads from a secret backend
+type ImportSSHClientKeyReferenceRequest struct {
+	Label     string `json:"label"`
+	Reference string `json:"reference"`
 	IsDefault bool   `json:"is_default"`
 }
 
@@ -83,6 +93,21 @@ func (c *Client) GetSSHOwnKey(ctx context.Context, id string) (*SSHClientKey, er
 // ImportSSHOwnKey imports an existing SSH private key into Warpgate.
 func (c *Client) ImportSSHOwnKey(ctx context.Context, req *ImportSSHClientKeyRequest) (*SSHClientKey, error) {
 	resp, err := c.doRequest(ctx, http.MethodPost, "/ssh/own-keys", req)
+	if err != nil {
+		return nil, err
+	}
+
+	var key SSHClientKey
+	if err := handleResponse(resp, &key); err != nil {
+		return nil, err
+	}
+
+	return &key, nil
+}
+
+// ImportSSHOwnKeyReference adds an SSH client key held in a secret backend.
+func (c *Client) ImportSSHOwnKeyReference(ctx context.Context, req *ImportSSHClientKeyReferenceRequest) (*SSHClientKey, error) {
+	resp, err := c.doRequest(ctx, http.MethodPost, "/ssh/own-keys/reference", req)
 	if err != nil {
 		return nil, err
 	}
