@@ -52,6 +52,11 @@ func dataSourceSSHOwnKeys() *schema.Resource {
 							Computed:    true,
 							Description: "Whether this key is set as default",
 						},
+						"secret_backend": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Name of the secret backend holding the private key, when the key is a secret reference",
+						},
 					},
 				},
 			},
@@ -75,6 +80,7 @@ func flattenSSHOwnKeys(keys []client.SSHClientKey) []any {
 			"public_key":        key.PublicKey,
 			"public_key_base64": key.PublicKeyBase64(),
 			"is_default":        key.IsDefault,
+			"secret_backend":    key.SecretBackend,
 		}
 	}
 	return result

@@ -44,6 +44,19 @@ var adminRolePermissionAttributes = []adminRolePermissionAttribute{
 	{"ticket_requests_manage", "Allow approving and denying ticket requests", func(p *client.AdminRolePermissions) *bool { return &p.TicketRequestsManage }},
 }
 
+type adminRoleOptionalPermissionAttribute struct {
+	key         string
+	description string
+	field       func(*client.AdminRoleOptionalPermissions) **bool
+}
+
+// Kept by Warpgate when left out of configuration; 0.31 and older lack them
+var adminRoleOptionalPermissionAttributes = []adminRoleOptionalPermissionAttribute{
+	{"ssh_keys_create", "Allow creating SSH client keys (Warpgate 0.32+)", func(p *client.AdminRoleOptionalPermissions) **bool { return &p.SSHKeysCreate }},
+	{"ssh_keys_edit", "Allow editing SSH client keys (Warpgate 0.32+)", func(p *client.AdminRoleOptionalPermissions) **bool { return &p.SSHKeysEdit }},
+	{"ssh_keys_delete", "Allow deleting SSH client keys (Warpgate 0.32+)", func(p *client.AdminRoleOptionalPermissions) **bool { return &p.SSHKeysDelete }},
+}
+
 // adminRolePermissionsSchema returns one optional boolean attribute per admin
 // permission. Computed is set for data sources, where the attributes are
 // read-only.
@@ -62,7 +75,33 @@ func adminRolePermissionsSchema(computed bool) map[string]*schema.Schema {
 		}
 		result[attribute.key] = s
 	}
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		s := &schema.Schema{
+			Type:        schema.TypeBool,
+			Optional:    !computed,
+			Computed:    true,
+			Description: attribute.description,
+		}
+		if !computed {
+			s.Description += ". Left out, Warpgate keeps the current value"
+		}
+		result[attribute.key] = s
+	}
 	return result
+}
+
+// adminRoleOptionalPermissionsFromResourceData sends only the optional
+// permissions set in configuration.
+func adminRoleOptionalPermissionsFromResourceData(d *schema.ResourceData) client.AdminRoleOptionalPermissions {
+	var permissions client.AdminRoleOptionalPermissions
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		if !configuredValueExists(d, attribute.key) {
+			continue
+		}
+		granted := d.Get(attribute.key).(bool)
+		*attribute.field(&permissions) = &granted
+	}
+	return permissions
 }
 
 // adminRolePermissionsFromResourceData collects the permission attributes into
@@ -87,6 +126,13 @@ func setAdminRoleData(d *schema.ResourceData, role *client.AdminRole) error {
 
 	for _, attribute := range adminRolePermissionAttributes {
 		if err := d.Set(attribute.key, *attribute.field(&role.AdminRolePermissions)); err != nil {
+			return fmt.Errorf("failed to set %s: %w", attribute.key, err)
+		}
+	}
+
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		granted := *attribute.field(&role.AdminRoleOptionalPermissions)
+		if err := d.Set(attribute.key, granted != nil && *granted); err != nil {
 			return fmt.Errorf("failed to set %s: %w", attribute.key, err)
 		}
 	}
@@ -127,9 +173,10 @@ func resourceAdminRole() *schema.Resource {
 
 func adminRoleRequestFromResourceData(d *schema.ResourceData) *client.AdminRoleRequest {
 	return &client.AdminRoleRequest{
-		Name:                 d.Get("name").(string),
-		Description:          d.Get("description").(string),
-		AdminRolePermissions: adminRolePermissionsFromResourceData(d),
+		Name:                         d.Get("name").(string),
+		Description:                  d.Get("description").(string),
+		AdminRolePermissions:         adminRolePermissionsFromResourceData(d),
+		AdminRoleOptionalPermissions: adminRoleOptionalPermissionsFromResourceData(d),
 	}
 }
 
@@ -139,8 +186,6 @@ func resourceAdminRoleCreate(ctx context.Context, d *schema.ResourceData, meta a
 	providerMeta := meta.(*providerMeta)
 	c := providerMeta.client
 
-	var diags diag.Diagnostics
-
 	role, err := c.CreateAdminRole(ctx, adminRoleRequestFromResourceData(d))
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("failed to create admin role: %w", err))
@@ -148,7 +193,7 @@ func resourceAdminRoleCreate(ctx context.Context, d *schema.ResourceData, meta a
 
 	d.SetId(role.ID)
 
-	return diags
+	return resourceAdminRoleRead(ctx, d, meta)
 }
 
 // resourceAdminRoleRead retrieves the admin role data from Warpgate and updates

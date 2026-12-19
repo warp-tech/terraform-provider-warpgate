@@ -212,3 +212,85 @@ func testAccCheckUserHasAdminRole(t *testing.T, userResource, roleResource strin
 		return nil
 	}
 }
+
+// The SSH key permissions are kept by Warpgate when the request leaves them
+// out, so dropping one from the configuration must not revoke it.
+func TestAccAdminRoleSSHKeyPermissions(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: testAccProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `resource "warpgate_admin_role" "r" {
+  name            = "acctest-ssh-keys"
+  ssh_keys_create = true
+}`,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("warpgate_admin_role.r", "ssh_keys_create", "true"),
+					resource.TestCheckResourceAttr("warpgate_admin_role.r", "ssh_keys_edit", "false"),
+					testAccCheckAdminRoleOptionalPermissions(t, "warpgate_admin_role.r", map[string]bool{"ssh_keys_create": true}),
+				),
+			},
+			{
+				Config: `resource "warpgate_admin_role" "r" {
+  name          = "acctest-ssh-keys"
+  ssh_keys_edit = true
+}`,
+				Check: testAccCheckAdminRoleOptionalPermissions(t, "warpgate_admin_role.r", map[string]bool{"ssh_keys_create": true, "ssh_keys_edit": true}),
+			},
+			{
+				Config: `resource "warpgate_admin_role" "r" {
+  name            = "acctest-ssh-keys"
+  ssh_keys_create = false
+  ssh_keys_edit   = true
+}`,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("warpgate_admin_role.r", "ssh_keys_create", "false"),
+					testAccCheckAdminRoleOptionalPermissions(t, "warpgate_admin_role.r", map[string]bool{"ssh_keys_edit": true}),
+				),
+			},
+			{
+				ResourceName:      "warpgate_admin_role.r",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: `data "warpgate_admin_role" "builtin" {
+  name = "warpgate:admin"
+}`,
+				Check: resource.TestCheckResourceAttr("data.warpgate_admin_role.builtin", "ssh_keys_delete", "true"),
+			},
+		},
+	})
+}
+
+func testAccCheckAdminRoleOptionalPermissions(t *testing.T, resourceName string, granted map[string]bool) resource.TestCheckFunc {
+	t.Helper()
+
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return fmt.Errorf("%s not found in state", resourceName)
+		}
+
+		role, err := testAccClient(t).GetAdminRole(context.Background(), rs.Primary.ID)
+		if err != nil {
+			return fmt.Errorf("failed to read admin role %s: %w", rs.Primary.ID, err)
+		}
+		if role == nil {
+			return fmt.Errorf("admin role %s does not exist in Warpgate", rs.Primary.ID)
+		}
+
+		for _, attribute := range adminRoleOptionalPermissionAttributes {
+			got := *attribute.field(&role.AdminRoleOptionalPermissions)
+			if got == nil {
+				return fmt.Errorf("Warpgate did not return %s", attribute.key)
+			}
+			if *got != granted[attribute.key] {
+				return fmt.Errorf("permission %s: Warpgate has %t, want %t", attribute.key, *got, granted[attribute.key])
+			}
+		}
+
+		return nil
+	}
+}

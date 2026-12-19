@@ -37,3 +37,4 @@ output "key_public_key" {
 - `kind` (String) The type of SSH key (e.g. Ed25519, Rsa4096)
 - `public_key` (String) The public key string
 - `public_key_base64` (String) The base64 encoded public key body without algorithm prefix
+- `secret_backend` (String) Name of the secret backend holding the private key, when the key is a secret reference

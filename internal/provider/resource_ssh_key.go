@@ -4,9 +4,11 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/warp-tech/terraform-provider-warpgate/internal/client"
 )
 
@@ -32,14 +34,29 @@ func resourceSSHKey() *schema.Resource {
 				Computed:         true,
 				ForceNew:         true,
 				DiffSuppressFunc: suppressSSHKeyKindDiff,
-				Description:      "The key type for key generation: Ed25519 or Rsa. Defaults to Ed25519 when generating.",
+				ConflictsWith:    []string{"secret_reference"},
+				Description:      "The key type for key generation: Ed25519, Rsa or, with Warpgate 0.32 and later, the post-quantum hybrid MlDsa44Ed25519. Defaults to Ed25519 when generating.",
 			},
 			"secret_key": {
+				Type:          schema.TypeString,
+				Optional:      true,
+				Sensitive:     true,
+				ForceNew:      true,
+				ConflictsWith: []string{"secret_reference"},
+				Description:   "Private key in OpenSSH or PKCS#8 PEM format for importing an existing key. If neither this nor secret_reference is set, a new key pair will be generated.",
+			},
+			"secret_reference": {
+				Type:          schema.TypeString,
+				Optional:      true,
+				ForceNew:      true,
+				ValidateFunc:  validation.StringMatch(regexp.MustCompile(`^secret://[^/]+/.+#.+$`), "must be a secret://backend/mount/path#field reference"),
+				ConflictsWith: []string{"secret_key"},
+				Description:   "A secret://backend/mount/path#field reference to a private key in OpenSSH or PKCS#8 PEM format, held in a warpgate_secret_backend. Warpgate reads the key from the backend instead of storing it (Warpgate 0.30+).",
+			},
+			"secret_backend": {
 				Type:        schema.TypeString,
-				Optional:    true,
-				Sensitive:   true,
-				ForceNew:    true,
-				Description: "Private key in OpenSSH or PKCS#8 PEM format for importing an existing key. If not provided, a new key pair will be generated.",
+				Computed:    true,
+				Description: "Name of the secret backend holding the private key, for a key added with secret_reference",
 			},
 			"public_key": {
 				Type:        schema.TypeString,
@@ -71,7 +88,16 @@ func resourceSSHKeyCreate(ctx context.Context, d *schema.ResourceData, meta any)
 	var key *client.SSHClientKey
 	var err error
 
-	if secretKey, ok := d.GetOk("secret_key"); ok && secretKey.(string) != "" {
+	if reference := d.Get("secret_reference").(string); reference != "" {
+		key, err = c.ImportSSHOwnKeyReference(ctx, &client.ImportSSHClientKeyReferenceRequest{
+			Label:     label,
+			Reference: reference,
+			IsDefault: isDefault,
+		})
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("failed to add SSH key from secret reference: %w", err))
+		}
+	} else if secretKey, ok := d.GetOk("secret_key"); ok && secretKey.(string) != "" {
 		req := &client.ImportSSHClientKeyRequest{
 			Label:     label,
 			SecretKey: secretKey.(string),
@@ -142,6 +168,9 @@ func resourceSSHKeyRead(ctx context.Context, d *schema.ResourceData, meta any) d
 	}
 	if err := d.Set("is_default", key.IsDefault); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set is_default: %w", err))
+	}
+	if err := d.Set("secret_backend", key.SecretBackend); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set secret_backend: %w", err))
 	}
 
 	return diags

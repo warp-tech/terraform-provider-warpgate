@@ -45,3 +45,24 @@ func TestAdminRolePermissionAttributesCoverAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminRoleOptionalPermissionAttributesCoverAPI(t *testing.T) {
+	optionalType := reflect.TypeOf(client.AdminRoleOptionalPermissions{})
+	seen := map[string]bool{}
+	var probe client.AdminRoleOptionalPermissions
+	granted := true
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		seen[attribute.key+",omitempty"] = true
+		*attribute.field(&probe) = &granted
+	}
+
+	all := reflect.ValueOf(probe)
+	for i := 0; i < optionalType.NumField(); i++ {
+		if !seen[optionalType.Field(i).Tag.Get("json")] {
+			t.Errorf("API permission %q is missing from adminRoleOptionalPermissionAttributes", optionalType.Field(i).Tag.Get("json"))
+		}
+		if all.Field(i).IsNil() {
+			t.Errorf("no attribute writes client.AdminRoleOptionalPermissions.%s", optionalType.Field(i).Name)
+		}
+	}
+}

@@ -10,6 +10,8 @@ func TestSuppressSSHKeyKindDiff(t *testing.T) {
 	}{
 		{"ssh-ed25519", "Ed25519", true},
 		{"ssh-rsa", "Rsa", true},
+		{"ssh-mldsa44-ed25519", "MlDsa44Ed25519", true},
+		{"ssh-ed25519", "MlDsa44Ed25519", false},
 		{"ssh-ed25519", "Rsa", false},
 		{"", "Ed25519", false},
 	} {
