@@ -46,6 +46,8 @@ resource "warpgate_ssh_key" "custom_key" {
 }
 ```
 
+A key a GitOps sync created has `managed_by` set to `GitOps` and is read-only in Warpgate until an admin releases it.
+
 ## Import
 
 SSH keys can be imported using their UUID `id`.

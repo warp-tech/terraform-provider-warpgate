@@ -15,6 +15,8 @@ type SSHClientKey struct {
 	Kind      string `json:"kind"`
 	PublicKey string `json:"public_key"`
 	IsDefault bool   `json:"is_default"`
+
+	Provider *Provider `json:"provider,omitempty"`
 }
 
 // PublicKeyBase64 is the key body without the algorithm prefix, i.e. the second

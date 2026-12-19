@@ -11,6 +11,8 @@ type TargetGroup struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Color       string `json:"color,omitempty"`
+
+	Provider *Provider `json:"provider,omitempty"`
 }
 
 // TargetGroupCreateRequest is the request payload for creating a target group

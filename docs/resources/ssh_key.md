@@ -46,6 +46,8 @@ resource "warpgate_ssh_key" "custom_key" {
 }
 ```
 
+A key a GitOps sync created has `managed_by` set to `GitOps` and is read-only in Warpgate until an admin releases it.
+
 ## Import
 
 SSH keys can be imported using their UUID `id`.
@@ -85,5 +87,6 @@ tofu import warpgate_ssh_key.example 12345678-1234-1234-1234-123456789012
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+- `managed_by` (String) Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).
 - `public_key` (String) The public key string
 - `public_key_base64` (String) The base64-encoded public key body without algorithm prefix

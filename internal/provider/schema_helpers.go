@@ -68,3 +68,14 @@ func setOptionalInt(d *schema.ResourceData, key string, value *int) error {
 func setOptionalInt64(d *schema.ResourceData, key string, value *int64) error {
 	return d.Set(key, value)
 }
+
+const managedByKey = "managed_by"
+
+// managedBySchema is the read-only owner of an object a GitOps sync manages.
+func managedBySchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeString,
+		Computed:    true,
+		Description: "Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).",
+	}
+}

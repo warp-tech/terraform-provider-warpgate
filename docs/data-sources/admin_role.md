@@ -60,6 +60,7 @@ The following attributes are exported:
 - `approve_sessions` (Boolean) Allow approving sessions that wait for an administrator
 - `config_edit` (Boolean) Allow editing the global parameters
 - `description` (String) The description of the admin role
+- `gitops_manage` (Boolean) Allow managing GitOps settings and syncs (Warpgate 0.32+)
 - `recordings_view` (Boolean) Allow viewing session recordings
 - `sessions_terminate` (Boolean) Allow terminating sessions
 - `sessions_view` (Boolean) Allow viewing sessions

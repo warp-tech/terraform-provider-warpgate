@@ -51,6 +51,7 @@ func resourceTarget() *schema.Resource {
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 		Schema: map[string]*schema.Schema{
+			managedByKey: managedBySchema(),
 			"name": {
 				Type:         schema.TypeString,
 				Required:     true,
@@ -692,6 +693,10 @@ func resourceTargetRead(ctx context.Context, d *schema.ResourceData, meta any) d
 
 	if err := d.Set("description", target.Description); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set description: %w", err))
+	}
+
+	if err := d.Set(managedByKey, client.ProviderLabel(target.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
 	}
 
 	if err := d.Set("group_id", target.GroupId); err != nil {

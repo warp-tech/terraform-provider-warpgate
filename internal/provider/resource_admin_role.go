@@ -44,6 +44,17 @@ var adminRolePermissionAttributes = []adminRolePermissionAttribute{
 	{"ticket_requests_manage", "Allow approving and denying ticket requests", func(p *client.AdminRolePermissions) *bool { return &p.TicketRequestsManage }},
 }
 
+type adminRoleOptionalPermissionAttribute struct {
+	key         string
+	description string
+	field       func(*client.AdminRoleOptionalPermissions) **bool
+}
+
+// Kept by Warpgate when left out of configuration; 0.31 and older lack them
+var adminRoleOptionalPermissionAttributes = []adminRoleOptionalPermissionAttribute{
+	{"gitops_manage", "Allow managing GitOps settings and syncs (Warpgate 0.32+)", func(p *client.AdminRoleOptionalPermissions) **bool { return &p.GitopsManage }},
+}
+
 // adminRolePermissionsSchema returns one optional boolean attribute per admin
 // permission. Computed is set for data sources, where the attributes are
 // read-only.
@@ -62,6 +73,14 @@ func adminRolePermissionsSchema(computed bool) map[string]*schema.Schema {
 		}
 		result[attribute.key] = s
 	}
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		result[attribute.key] = &schema.Schema{
+			Type:        schema.TypeBool,
+			Optional:    !computed,
+			Computed:    true,
+			Description: attribute.description,
+		}
+	}
 	return result
 }
 
@@ -71,6 +90,20 @@ func adminRolePermissionsFromResourceData(d *schema.ResourceData) client.AdminRo
 	var permissions client.AdminRolePermissions
 	for _, attribute := range adminRolePermissionAttributes {
 		*attribute.field(&permissions) = d.Get(attribute.key).(bool)
+	}
+	return permissions
+}
+
+// adminRoleOptionalPermissionsFromResourceData sets only the optional
+// permissions present in configuration, so Warpgate keeps the others.
+func adminRoleOptionalPermissionsFromResourceData(d *schema.ResourceData) client.AdminRoleOptionalPermissions {
+	var permissions client.AdminRoleOptionalPermissions
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		if !configuredValueExists(d, attribute.key) {
+			continue
+		}
+		granted := d.Get(attribute.key).(bool)
+		*attribute.field(&permissions) = &granted
 	}
 	return permissions
 }
@@ -87,6 +120,13 @@ func setAdminRoleData(d *schema.ResourceData, role *client.AdminRole) error {
 
 	for _, attribute := range adminRolePermissionAttributes {
 		if err := d.Set(attribute.key, *attribute.field(&role.AdminRolePermissions)); err != nil {
+			return fmt.Errorf("failed to set %s: %w", attribute.key, err)
+		}
+	}
+
+	for _, attribute := range adminRoleOptionalPermissionAttributes {
+		granted := *attribute.field(&role.AdminRoleOptionalPermissions)
+		if err := d.Set(attribute.key, granted != nil && *granted); err != nil {
 			return fmt.Errorf("failed to set %s: %w", attribute.key, err)
 		}
 	}
@@ -127,9 +167,10 @@ func resourceAdminRole() *schema.Resource {
 
 func adminRoleRequestFromResourceData(d *schema.ResourceData) *client.AdminRoleRequest {
 	return &client.AdminRoleRequest{
-		Name:                 d.Get("name").(string),
-		Description:          d.Get("description").(string),
-		AdminRolePermissions: adminRolePermissionsFromResourceData(d),
+		Name:                         d.Get("name").(string),
+		Description:                  d.Get("description").(string),
+		AdminRolePermissions:         adminRolePermissionsFromResourceData(d),
+		AdminRoleOptionalPermissions: adminRoleOptionalPermissionsFromResourceData(d),
 	}
 }
 

@@ -28,7 +28,7 @@ var azureCredentialModes = []string{
 func resourceParameters() *schema.Resource {
 	intAtLeastZero := validation.ToDiagFunc(validation.IntAtLeast(0))
 
-	return &schema.Resource{
+	resource := &schema.Resource{
 		CreateContext: resourceParametersCreate,
 		ReadContext:   resourceParametersRead,
 		UpdateContext: resourceParametersUpdate,
@@ -478,6 +478,11 @@ func resourceParameters() *schema.Resource {
 			),
 		},
 	}
+	for key, attribute := range gitopsParameterSchema() {
+		resource.Schema[key] = attribute
+	}
+
+	return resource
 }
 
 func optionalComputedBoolParameter(description string) *schema.Schema {
@@ -591,6 +596,10 @@ func resourceParametersRead(ctx context.Context, d *schema.ResourceData, meta an
 		}
 	}
 
+	if err := setGitopsParameters(d, params); err != nil {
+		return diag.FromErr(err)
+	}
+
 	return diags
 }
 
@@ -661,6 +670,8 @@ func expandParametersUpdateRequest(d *schema.ResourceData) *client.ParametersUpd
 	if passwordLoginMode := optionalStringPointer(d, "password_login_mode"); passwordLoginMode != nil {
 		req.PasswordLoginMode = passwordLoginMode
 	}
+
+	expandGitopsParameters(d, req)
 
 	return req
 }

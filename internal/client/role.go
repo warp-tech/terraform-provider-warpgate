@@ -14,6 +14,8 @@ type Role struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	IsDefault   bool   `json:"is_default"`
+
+	Provider *Provider `json:"provider,omitempty"`
 }
 
 // RoleCreateRequest is the request payload for creating a role

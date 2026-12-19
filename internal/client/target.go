@@ -42,6 +42,8 @@ type Target struct {
 	// Every write must state the approval gates: Warpgate refuses a target
 	// that leaves one out rather than quietly turning it off.
 	RequireApproval bool `json:"require_approval"`
+
+	Provider *Provider `json:"provider,omitempty"`
 }
 
 // TargetOptions is a wrapper for the different target option types

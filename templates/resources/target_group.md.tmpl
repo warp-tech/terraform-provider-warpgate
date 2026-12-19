@@ -44,6 +44,7 @@ The following arguments are supported:
 In addition to all arguments above, the following attributes are exported:
 
 * `id` - The ID of the target group.
+* `managed_by` - Provider that owns the target group: `GitOps` for one a GitOps sync created, empty for one created by hand. Warpgate refuses changes to an owned target group until an admin releases it, so do not manage it with Terraform as well. Empty before Warpgate 0.31.
 
 ## Import
 

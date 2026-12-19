@@ -16,6 +16,7 @@ func dataSourceSSHKey() *schema.Resource {
 		ReadContext: dataSourceSSHKeyRead,
 		Description: "Retrieves details of a specific Warpgate SSH key by ID or label.",
 		Schema: map[string]*schema.Schema{
+			managedByKey: managedBySchema(),
 			"id": {
 				Type:         schema.TypeString,
 				Optional:     true,
@@ -112,6 +113,10 @@ func dataSourceSSHKeyRead(ctx context.Context, d *schema.ResourceData, meta any)
 	}
 	if err := d.Set("is_default", key.IsDefault); err != nil {
 		return diag.FromErr(fmt.Errorf("failed to set is_default: %w", err))
+	}
+
+	if err := d.Set(managedByKey, client.ProviderLabel(key.Provider)); err != nil {
+		return diag.FromErr(fmt.Errorf("failed to set managed_by: %w", err))
 	}
 
 	return diags

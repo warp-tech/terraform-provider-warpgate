@@ -306,6 +306,7 @@ In addition to all arguments above, the following attributes are exported:
 
 * `id` - The ID of the target.
 * `allow_roles` - The list of roles allowed to access this target (computed from role assignments).
+* `managed_by` - Provider that owns the target: `GitOps` for one a GitOps sync created, empty for one created by hand. Warpgate refuses changes to an owned target until an admin releases it, so do not manage it with Terraform as well. Empty before Warpgate 0.31.
 
 ## Import
 
@@ -357,6 +358,7 @@ tofu import warpgate_target.web_server 12345678-1234-1234-1234-123456789012
 
 - `allow_roles` (List of String) The list of roles allowed to access this target
 - `id` (String) The ID of this resource.
+- `managed_by` (String) Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).
 
 <a id="nestedblock--http_options"></a>
 ### Nested Schema for `http_options`

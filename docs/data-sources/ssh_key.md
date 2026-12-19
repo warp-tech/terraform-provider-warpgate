@@ -35,5 +35,6 @@ output "key_public_key" {
 
 - `is_default` (Boolean) Whether this key is set as default
 - `kind` (String) The type of SSH key (e.g. Ed25519, Rsa4096)
+- `managed_by` (String) Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).
 - `public_key` (String) The public key string
 - `public_key_base64` (String) The base64 encoded public key body without algorithm prefix

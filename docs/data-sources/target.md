@@ -93,6 +93,7 @@ In addition to the arguments listed above, the following attributes are exported
 - `group_id` - The ID of the target group this target is assigned to.
 - `rate_limit_bytes_per_second` - Bandwidth limit in bytes per second.
 - `allow_roles` - The list of roles allowed to access this target.
+- `managed_by` - Provider that owns the target: `GitOps` for one a GitOps sync created, empty for one created by hand.
 
 Based on the target type, one of the following option blocks will be populated:
 
@@ -175,6 +176,7 @@ Based on the target type, one of the following option blocks will be populated:
 - `group_id` (String) Which target group this target is assigned to
 - `http_options` (List of Object) HTTP target options (see [below for nested schema](#nestedatt--http_options))
 - `kubernetes_options` (List of Object) Kubernetes target options (see [below for nested schema](#nestedatt--kubernetes_options))
+- `managed_by` (String) Provider that owns the object, such as `GitOps`, or empty when it was created by hand. Warpgate refuses changes to an owned object until an admin releases it (Warpgate 0.31+).
 - `mysql_options` (List of Object) MySQL target options (see [below for nested schema](#nestedatt--mysql_options))
 - `postgres_options` (List of Object) PostgreSQL target options (see [below for nested schema](#nestedatt--postgres_options))
 - `rate_limit_bytes_per_second` (Number) Bandwidth limit in bytes per second

@@ -93,6 +93,7 @@ In addition to the arguments listed above, the following attributes are exported
 - `group_id` - The ID of the target group this target is assigned to.
 - `rate_limit_bytes_per_second` - Bandwidth limit in bytes per second.
 - `allow_roles` - The list of roles allowed to access this target.
+- `managed_by` - Provider that owns the target: `GitOps` for one a GitOps sync created, empty for one created by hand.
 
 Based on the target type, one of the following option blocks will be populated:
 
